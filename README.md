@@ -37,6 +37,17 @@ The result goes to `dist/`. There are two ways to serve it:
 1. **Through the backend.** Copy the contents of `dist/` into `fcat/src/main/resources/static/`. The backend then also needs to return `index.html` for every non-API path (`/orders`, `/admin/...`), because the router uses ordinary URLs rather than `#`.
 2. **A separate web server** (nginx or similar): serve `dist/`, proxy `/api` and `/uploads` to the backend, and send every other path to `index.html`.
 
+## Checks
+
+```bash
+npm run typecheck   # TypeScript 7 (tsc --noEmit)
+npm run lint        # ESLint
+```
+
+GitHub Actions runs typecheck, lint and build on every pull request and on pushes to `master` (`.github/workflows/ci.yml`).
+
+TypeScript 7 has no JavaScript API yet, so typescript-eslint cannot use it. The project therefore installs two compilers: `typescript7` (an npm alias of TypeScript 7) for typechecking and the build, and `typescript` 6.0 only for ESLint. Once typescript-eslint supports TypeScript 7, drop the alias and go back to a single `typescript` dependency.
+
 ## Structure
 
 ```
