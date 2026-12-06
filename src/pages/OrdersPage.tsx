@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Anchor,
+  Badge,
   Button,
+  Card,
   Chip,
   Divider,
   Group,
@@ -20,14 +23,15 @@ import {
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconPlus } from '@tabler/icons-react';
+import { IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { keys, orderUpdateFrom, ordersApi, productsApi } from '../api/endpoints';
-import type { Order, OrderStatus, OrderUpdate } from '../api/types';
+import { Link } from 'react-router';
+import { keys, orderUpdateFrom, ordersApi, plansApi, productsApi } from '../api/endpoints';
+import type { DatePlan, Order, OrderStatus, OrderUpdate } from '../api/types';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
-import { ORDER_STATUS_LABELS, toOptions } from '../lib/labels';
+import { ORDER_STATUS_LABELS, WORK_COLORS, toOptions, workLabel } from '../lib/labels';
 import { formatDate, toIsoDate } from '../lib/format';
 import { useAction, useDelete } from '../lib/mutations';
 
@@ -84,10 +88,8 @@ export default function OrdersPage() {
       hideOnMobile: true, // the waybill is the card title, the product has its own row there
       wrap: true,
       render: (o) => (
-        <Stack gap={2} maw={300}>
-          <Text size="sm" fw={600} ff="monospace">
-            №{o.trackingNumberIn ?? o.id}
-          </Text>
+        <Stack gap={2} maw={300} align="flex-start">
+          <OrderLink order={o} onOpen={setEditing} />
           <OrderWhat order={o} />
         </Stack>
       ),
@@ -192,11 +194,7 @@ export default function OrdersPage() {
         error={orders.error}
         columns={columns}
         rowKey={(o) => o.id}
-        cardTitle={(o) => (
-          <Text fw={700} ff="monospace">
-            №{o.trackingNumberIn ?? o.id}
-          </Text>
-        )}
+        cardTitle={(o) => <OrderLink order={o} onOpen={setEditing} />}
         initialSort={{ key: 'trackingNumberIn', direction: 'desc' }}
         searchPlaceholder="ТТН, клієнт, телефон, продукт"
         onCellSave={(order, key, value) => updateField.run({ order, key, value }).then(() => undefined)}
@@ -209,9 +207,117 @@ export default function OrdersPage() {
       />
       {editing === 'new' && <OrderCreateForm products={productOptions} onClose={() => setEditing(null)} />}
       {editing && editing !== 'new' && (
-        <OrderEditForm order={editing} products={productOptions} onClose={() => setEditing(null)} />
+        <OrderEditForm
+          order={editing}
+          products={productOptions}
+          onClose={() => setEditing(null)}
+          onDelete={async () => {
+            if (await remove(editing.id, `№${editing.trackingNumberIn ?? editing.id}`)) setEditing(null);
+          }}
+        />
       )}
     </>
+  );
+}
+
+/** The order number; a click opens the order's window, as in the old program. */
+function OrderLink({ order, onOpen }: { order: Order; onOpen: (order: Order) => void }) {
+  return (
+    <Anchor component="button" type="button" size="sm" fw={700} ff="monospace" onClick={() => onOpen(order)}>
+      №{order.trackingNumberIn ?? order.id}
+    </Anchor>
+  );
+}
+
+/** Boxes of the order and the work done on each: what, who, and whether it is finished. */
+function OrderBoxes({ orderId }: { orderId: number }) {
+  const plans = useQuery({
+    queryKey: keys.plans('order', orderId),
+    queryFn: () => plansApi.list({ orderRequestIds: [orderId] }),
+    staleTime: 0,
+  });
+
+  const boxes = useMemo(() => {
+    const groups = new Map<number, DatePlan[]>();
+    const sorted = [...(plans.data ?? [])].sort(
+      (a, b) => a.planDate.localeCompare(b.planDate) || a.id - b.id,
+    );
+    for (const plan of sorted) {
+      const box = plan.boxId ?? plan.id;
+      groups.set(box, [...(groups.get(box) ?? []), plan]);
+    }
+    return [...groups.entries()];
+  }, [plans.data]);
+
+  return (
+    <Stack gap="xs">
+      <Divider label="Коробки та операції" labelPosition="left" />
+      {plans.isLoading ? (
+        <Group justify="center" py="xs">
+          <Loader size="sm" />
+        </Group>
+      ) : plans.error ? (
+        <Text size="sm" c="red">
+          {(plans.error as Error).message}
+        </Text>
+      ) : boxes.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          Завдань по цьому замовленню ще не було
+        </Text>
+      ) : (
+        <SimpleGrid cols={{ base: 1, sm: boxes.length > 1 ? 2 : 1 }} spacing="xs">
+          {boxes.map(([box, items]) => (
+            <Card key={box} withBorder radius="md" padding="sm">
+              <Text size="sm" fw={600} mb={6}>
+                Коробка {box}
+              </Text>
+              <Stack gap={6}>
+                {items.map((plan) => (
+                  <Group key={plan.id} gap="xs" wrap="nowrap" justify="space-between">
+                    <Group gap="xs" wrap="nowrap" miw={0}>
+                      <Badge
+                        variant="light"
+                        radius="sm"
+                        tt="none"
+                        w={104}
+                        color={WORK_COLORS[plan.status ?? ''] ?? 'gray'}
+                        style={{ flex: 'none' }}
+                      >
+                        {workLabel(plan.status)}
+                      </Badge>
+                      <Text size="sm" truncate c={plan.startedBy ? undefined : 'dimmed'}>
+                        {plan.startedBy ?? 'Не виконувалась'}
+                      </Text>
+                    </Group>
+                    <PlanState plan={plan} />
+                  </Group>
+                ))}
+              </Stack>
+            </Card>
+          ))}
+        </SimpleGrid>
+      )}
+    </Stack>
+  );
+}
+
+function PlanState({ plan }: { plan: DatePlan }) {
+  const amount = plan.actualQuantity ?? plan.quantity;
+  const [label, color] = plan.completed
+    ? [`Готово ${dayjs(plan.completedAt).format('DD.MM HH:mm')}`, 'teal']
+    : plan.started
+      ? ['В роботі', 'blue']
+      : ['Очікує', 'dimmed'];
+  return (
+    <Text size="xs" c={color} style={{ flex: 'none', whiteSpace: 'nowrap' }}>
+      {label}
+      {amount != null && (
+        <Text span c="dimmed">
+          {' '}
+          · {amount} шт
+        </Text>
+      )}
+    </Text>
   );
 }
 
@@ -385,7 +491,17 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
   );
 }
 
-function OrderEditForm({ order, products, onClose }: { order: Order; products: Options; onClose: () => void }) {
+function OrderEditForm({
+  order,
+  products,
+  onClose,
+  onDelete,
+}: {
+  order: Order;
+  products: Options;
+  onClose: () => void;
+  onDelete: () => void;
+}) {
   const isPhone = useMediaQuery('(max-width: 36em)');
   const details = useQuery({ queryKey: keys.order(order.id), queryFn: () => ordersApi.get(order.id), staleTime: 0 });
 
@@ -402,7 +518,16 @@ function OrderEditForm({ order, products, onClose }: { order: Order; products: O
           {details.error ? <Text c="red">{(details.error as Error).message}</Text> : <Loader />}
         </Group>
       ) : (
-        <OrderEditFields initial={orderUpdateFrom(details.data, order.productId)} order={order} products={products} onClose={onClose} />
+        <Stack>
+          <OrderBoxes orderId={order.id} />
+          <OrderEditFields
+            initial={orderUpdateFrom(details.data, order.productId)}
+            order={order}
+            products={products}
+            onClose={onClose}
+            onDelete={onDelete}
+          />
+        </Stack>
       )}
     </Modal>
   );
@@ -415,12 +540,15 @@ function OrderEditFields({
   order,
   products,
   onClose,
+  onDelete,
 }: {
   initial: OrderUpdate;
   order: Order;
   products: Options;
   onClose: () => void;
+  onDelete: () => void;
 }) {
+  const ttn = order.trackingNumberIn ?? order.trackingNumberOut;
   const save = useAction((dto: OrderUpdate) => ordersApi.update(order.id, dto), {
     invalidate: [keys.orders, ['plans']],
     success: 'Замовлення збережено',
@@ -505,13 +633,30 @@ function OrderEditFields({
 
         <ClientFields form={form as never} />
 
-        <Group justify="flex-end" mt="sm">
-          <Button variant="default" onClick={onClose}>
-            Скасувати
-          </Button>
-          <Button type="submit" loading={save.pending}>
-            Зберегти
-          </Button>
+        <Group justify="space-between" mt="sm" gap="xs">
+          <Group gap="xs">
+            {ttn && (
+              <Button
+                variant="subtle"
+                leftSection={<IconHistory size={16} />}
+                component={Link}
+                to={`/board-history?ttn=${ttn}`}
+              >
+                Історія плат
+              </Button>
+            )}
+            <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} onClick={onDelete}>
+              Видалити
+            </Button>
+          </Group>
+          <Group gap="xs">
+            <Button variant="default" onClick={onClose}>
+              Скасувати
+            </Button>
+            <Button type="submit" loading={save.pending}>
+              Зберегти
+            </Button>
+          </Group>
         </Group>
       </Stack>
     </form>

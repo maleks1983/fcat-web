@@ -36,7 +36,8 @@ export function useDelete<TId>(
   options: { invalidate: QueryKey[]; what: string },
 ) {
   const action = useAction(fn, { invalidate: options.invalidate, success: 'Видалено' });
-  return async (id: TId, name?: string) => {
+  /** Resolves to true once the record is deleted. */
+  return async (id: TId, name?: string): Promise<boolean> => {
     const confirmed = await confirmAction({
       title: `Видалити ${options.what}?`,
       message: name
@@ -45,11 +46,13 @@ export function useDelete<TId>(
       confirmLabel: 'Видалити',
       danger: true,
     });
-    if (!confirmed) return;
+    if (!confirmed) return false;
     try {
       await action.run(id);
+      return true;
     } catch {
       /* already reported */
+      return false;
     }
   };
 }

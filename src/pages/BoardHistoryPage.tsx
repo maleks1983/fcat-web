@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
 import {
   Badge,
   Button,
@@ -24,9 +25,14 @@ import { workLabel } from '../lib/labels';
 type Mode = 'serial' | 'tracking';
 
 export default function BoardHistoryPage() {
-  const [mode, setMode] = useState<Mode>('serial');
-  const [input, setInput] = useState('');
-  const [submitted, setSubmitted] = useState<{ mode: Mode; value: string } | null>(null);
+  // ?ttn=… (from an order's window) opens the history of that order straight away.
+  const [params] = useSearchParams();
+  const ttn = params.get('ttn');
+  const [mode, setMode] = useState<Mode>(ttn ? 'tracking' : 'serial');
+  const [input, setInput] = useState(ttn ?? '');
+  const [submitted, setSubmitted] = useState<{ mode: Mode; value: string } | null>(
+    ttn ? { mode: 'tracking', value: ttn } : null,
+  );
 
   const query = useQuery({
     queryKey: ['boxes', 'history', submitted],
