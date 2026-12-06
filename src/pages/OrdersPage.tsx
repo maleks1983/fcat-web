@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Anchor,
@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Chip,
+  CloseButton,
   Divider,
   Group,
   Loader,
@@ -25,7 +26,7 @@ import { useForm } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { keys, orderUpdateFrom, ordersApi, plansApi, productsApi } from '../api/endpoints';
 import type { DatePlan, Order, OrderStatus, OrderUpdate } from '../api/types';
 import { DataTable } from '../components/DataTable';
@@ -34,9 +35,10 @@ import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
 import { ORDER_STATUS_LABELS, WORK_COLORS, toOptions, workLabel } from '../lib/labels';
 import { formatDate, toIsoDate } from '../lib/format';
 import { useAction, useDelete } from '../lib/mutations';
+import { CLOSED, OrderTiles, PeriodFilter, TrackLink, inGroup, inPeriod } from './orders/OrderFilters';
+import type { Group4, Period } from './orders/OrderFilters';
 
 const STATUS_OPTIONS = toOptions(ORDER_STATUS_LABELS);
-const CLOSED: OrderStatus[] = ['COMPLETED', 'CANCELLED', 'DELIVERED'];
 
 type Filter = 'active' | 'all' | OrderStatus;
 
@@ -46,7 +48,23 @@ export default function OrdersPage() {
   const orders = useQuery({ queryKey: keys.orders, queryFn: ordersApi.list });
   const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
   const [filter, setFilter] = useState<Filter>('active');
+  const [group, setGroup] = useState<Group4 | null>(null);
+  const [client, setClient] = useState<{ phone: string | null; name: string | null } | null>(null);
+  const [period, setPeriod] = useState<Period | null>(null);
   const [editing, setEditing] = useState<Order | 'new' | null>(null);
+
+  // /orders?open=<id> (from the home page) opens that order's window once the list is loaded.
+  const [params, setParams] = useSearchParams();
+  const openId = Number(params.get('open'));
+  useEffect(() => {
+    if (!openId || !orders.data) return;
+    const order = orders.data.find((o) => o.id === openId);
+    if (order) setEditing(order);
+    setParams((current) => {
+      current.delete('open');
+      return current;
+    }, { replace: true });
+  }, [openId, orders.data, setParams]);
 
   const productOptions = useMemo(
     () => (products.data ?? []).map((p) => ({ value: String(p.id), label: p.name })),
@@ -60,11 +78,28 @@ export default function OrdersPage() {
   }, [orders.data]);
 
   const rows = useMemo(() => {
-    const list = orders.data ?? [];
-    if (filter === 'all') return list;
-    if (filter === 'active') return list.filter((o) => !CLOSED.includes(o.status));
-    return list.filter((o) => o.status === filter);
-  }, [orders.data, filter]);
+    let list = orders.data ?? [];
+    if (filter === 'active') list = list.filter((o) => !CLOSED.includes(o.status));
+    else if (filter !== 'all') list = list.filter((o) => o.status === filter);
+    if (group) list = list.filter(inGroup[group]);
+    if (client) {
+      list = list.filter((o) =>
+        client.phone ? o.clientPhone === client.phone : (o.clientName ?? '') === (client.name ?? ''),
+      );
+    }
+    if (period) list = list.filter((o) => inPeriod(o, period));
+    return list;
+  }, [orders.data, filter, group, client, period]);
+
+  // A tile or a client looks through every order, closed ones too.
+  const showGroup = (value: Group4 | null) => {
+    setGroup(value);
+    if (value) setFilter('all');
+  };
+  const showClient = (order: Order) => {
+    setClient({ phone: order.clientPhone, name: order.clientName });
+    setFilter('all');
+  };
 
   // One field changed in the table: load the whole order, change that field, send it all back.
   const updateField = useAction(
@@ -89,7 +124,10 @@ export default function OrdersPage() {
       wrap: true,
       render: (o) => (
         <Stack gap={2} maw={300} align="flex-start">
-          <OrderLink order={o} onOpen={setEditing} />
+          <Group gap={2} wrap="nowrap">
+            <OrderLink order={o} onOpen={setEditing} />
+            <TrackLink ttn={o.trackingNumberIn} />
+          </Group>
           <OrderWhat order={o} />
         </Stack>
       ),
@@ -108,7 +146,17 @@ export default function OrdersPage() {
       render: (o) =>
         o.clientName || o.clientPhone ? (
           <Stack gap={0}>
-            <Text size="sm">{o.clientName || o.clientPhone}</Text>
+            <Anchor
+              component="button"
+              type="button"
+              size="sm"
+              c="var(--mantine-color-text)"
+              title="Показати всі замовлення клієнта"
+              onClick={() => showClient(o)}
+              ta="left"
+            >
+              {o.clientName || o.clientPhone}
+            </Anchor>
             {o.clientName && o.clientPhone && (
               <Text size="xs" c="dimmed">
                 {o.clientPhone}
@@ -140,9 +188,12 @@ export default function OrdersPage() {
       editor: { type: 'number', min: 0 },
       render: (o) =>
         o.trackingNumberOut ? (
-          <Text size="sm" ff="monospace">
-            {o.trackingNumberOut}
-          </Text>
+          <Group gap={2} wrap="nowrap">
+            <Text size="sm" ff="monospace">
+              {o.trackingNumberOut}
+            </Text>
+            <TrackLink ttn={o.trackingNumberOut} />
+          </Group>
         ) : (
           <Text size="sm" c="dimmed">
             —
@@ -172,6 +223,7 @@ export default function OrdersPage() {
           </Button>
         }
       />
+      <OrderTiles orders={orders.data ?? []} value={group} onChange={showGroup} />
       <ScrollArea type="never" mb="md">
         <Chip.Group value={filter} onChange={(value) => setFilter(value as Filter)}>
           <Group gap="xs" wrap="nowrap">
@@ -197,6 +249,20 @@ export default function OrdersPage() {
         cardTitle={(o) => <OrderLink order={o} onOpen={setEditing} />}
         initialSort={{ key: 'trackingNumberIn', direction: 'desc' }}
         searchPlaceholder="ТТН, клієнт, телефон, продукт"
+        toolbar={
+          <>
+            {client && (
+              <Button
+                variant="light"
+                rightSection={<CloseButton size="xs" component="span" aria-label="Усі клієнти" />}
+                onClick={() => setClient(null)}
+              >
+                {client.name || client.phone}
+              </Button>
+            )}
+            <PeriodFilter value={period} onChange={setPeriod} />
+          </>
+        }
         onCellSave={(order, key, value) => updateField.run({ order, key, value }).then(() => undefined)}
         rowActions={(o) => (
           <RowActions
@@ -625,6 +691,7 @@ function OrderEditFields({
             label="ТТН вихідна"
             hideControls
             allowDecimal={false}
+            rightSection={<TrackLink ttn={form.values.trackingNumberOut || null} />}
             {...form.getInputProps('trackingNumberOut')}
           />
           <TextInput label="Адреса доставки" {...form.getInputProps('addressToDelivery')} />

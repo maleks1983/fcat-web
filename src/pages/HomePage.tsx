@@ -13,7 +13,6 @@ import {
   SimpleGrid,
   Skeleton,
   Stack,
-  Table,
   Text,
   TextInput,
   Title,
@@ -38,6 +37,7 @@ import { StatCard } from '../components/common';
 import { EmptyState, Section } from '../components/Section';
 import { PlanOverview } from '../components/PlanOverview';
 import { Shipments } from '../components/Shipments';
+import { FlashedToday } from '../components/FlashedToday';
 import { ShiftCard } from '../components/ShiftCard';
 import { TaskCard } from '../components/TaskCard';
 import { TaskList } from '../components/TaskList';
@@ -398,34 +398,7 @@ function AdminHome() {
           <Stack gap="lg">
             <OnShiftCard shifts={shifts.data} loading={shifts.isLoading} plans={list} />
 
-            <Card withBorder padding="md">
-              <Title order={5} mb="sm">
-                Прошиті плати за сьогодні
-              </Title>
-              {summary.data?.length ? (
-                <Table verticalSpacing={6}>
-                  <Table.Tbody>
-                    {summary.data.map((row) => (
-                      <Table.Tr key={`${row.name}-${row.firmware}`}>
-                        <Table.Td>
-                          <Text size="sm">{row.name}</Text>
-                          <Text size="xs" c="dimmed">
-                            {row.firmware}
-                          </Text>
-                        </Table.Td>
-                        <Table.Td ta="right" fw={700}>
-                          {formatNumber(Number(row.quantity))}
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              ) : (
-                <Text c="dimmed" size="sm">
-                  {summary.isLoading ? 'Завантаження…' : 'Сьогодні ще нічого не прошито'}
-                </Text>
-              )}
-            </Card>
+            <FlashedToday />
 
             <Card withBorder padding="md">
               <Title order={5} mb="sm">

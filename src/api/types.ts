@@ -293,6 +293,7 @@ export interface FlashedSummary {
   name: string;
   firmware: string;
   quantity: number;
+  boxes?: FlashedBox[];
 }
 
 export interface BoardOperation {
@@ -343,4 +344,38 @@ export interface MonthlyProductOrder {
 export interface MonthlyProductQuantity {
   productName: string;
   quantity: number;
+}
+
+export interface FlashedBox {
+  id: number;
+  worker: string | null;
+  serialNumbersText: string | null;
+  firmwareName: string | null;
+  quantity: number | null;
+}
+
+/** A board swapped for another one at a flashing station. */
+export interface BoardReplacement {
+  oldSerial: string;
+  newSerial: string;
+  oldMcuId: string | null;
+  newMcuId: string | null;
+  boxNumber: number | null;
+  boxSerialNumbersText: string | null;
+  performedBy: string | null;
+  stationName: string | null;
+  createdAt: string;
+}
+
+/** A box packed at a flashing station (box report), looked up by one of its boards. */
+export interface BoxReport {
+  boxNumber: number;
+  quantity: number | null;
+  firmwareName: string | null;
+  firstSerial: string | null;
+  lastSerial: string | null;
+  createdAt: string | null;
+  performedBy: string | null;
+  stationName: string | null;
+  serialNumbers: string[] | null;
 }

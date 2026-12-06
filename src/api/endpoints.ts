@@ -1,5 +1,7 @@
 import { api, ApiError, downloadFile } from './client';
 import type {
+  BoardReplacement,
+  BoxReport,
   AssignmentUser,
   BoardHistory,
   BoxBoard,
@@ -107,7 +109,7 @@ export const firmwareApi = {
 };
 
 export const plansApi = {
-  list: (params: { date?: string; orderRequestIds?: number[] } = {}) =>
+  list: (params: { date?: string; orderRequestIds?: number[]; completedOn?: string } = {}) =>
     api.get<DatePlan[]>('/api/date-plans', params),
   myActive: () => api.get<DatePlan[]>('/api/date-plans/my-active'),
   myCompleted: (date: string) => api.get<DatePlan[]>('/api/date-plans/my-completed', { date }),
@@ -179,6 +181,11 @@ export const shiftsApi = {
   createManual: (dto: WorkShiftSave) => api.post<WorkShift>('/api/work-shifts/manual', dto),
   update: (id: number, dto: WorkShiftSave) => api.put<WorkShift>(`/api/work-shifts/${id}`, dto),
   remove: (id: number) => api.delete(`/api/work-shifts/${id}`),
+  /** Opens a shift for a worker now (admin). */
+  start: (userId: string) => api.post<WorkShift>('/api/work-shifts/start', { userId }),
+  /** Closes a worker's open shift now, with the work done in it (admin). */
+  complete: (id: number, operations: { operationId: number; quantity: number }[]) =>
+    api.patch<WorkShift>(`/api/work-shifts/${id}/complete`, { operations }),
 };
 
 export const journalApi = {
@@ -195,6 +202,9 @@ export const boardsApi = {
     api.get<BoxBoard[]>(`/api/device-registrations/box/${encodeURIComponent(String(boxId))}`),
   history: (params: { serialNumber?: string; trackingNumber?: number; datePlanId?: number }) =>
     api.get<BoardHistory[]>('/api/device-registrations/history', params),
+  replacements: (serial: string) => api.get<BoardReplacement[]>('/api/board-replacements', { serial }),
+  /** Box reports that hold the board (searched on the server). */
+  boxesOf: (serial: string) => api.get<BoxReport[]>('/api/box-reports', { serial }),
   monthlyExportXlsx: () =>
     downloadFile('/api/device-registrations/monthly-export.xlsx', 'flashed-boards.xlsx'),
 };

@@ -26,6 +26,7 @@ import type { Column } from '../../components/DataTable';
 import { RowActions, WorkBadge } from '../../components/common';
 import { formatDate, formatDateTime, toIsoDate, today } from '../../lib/format';
 import { useAction, useDelete } from '../../lib/mutations';
+import { DaySummary } from './DaySummary';
 
 const toSave = (plan: DatePlan): DatePlanSave => ({
   planDate: plan.planDate,
@@ -169,6 +170,7 @@ export function PlansSection() {
 
   return (
     <>
+      <DaySummary />
       <DataTable
         rows={plans.data}
         loading={plans.isLoading}

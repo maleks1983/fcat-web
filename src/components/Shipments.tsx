@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Group, Paper, Skeleton, Stack, Text } from '@mantine/core';
-import { IconBox } from '@tabler/icons-react';
+import { Badge, Button, Group, Paper, Skeleton, Stack, Text } from '@mantine/core';
+import { IconArrowRight, IconBox } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { keys, ordersApi } from '../api/endpoints';
 import { OrderStatusBadge } from './common';
@@ -54,7 +54,18 @@ export function Shipments({ includeInProgress = false }: { includeInProgress?: b
                 </Group>
               )}
             </Stack>
-            <OrderStatusBadge status={item.status} active={item.activeOperationStatus} />
+            <Stack gap={6} align="flex-end">
+              <OrderStatusBadge status={item.status} active={item.activeOperationStatus} />
+              <Button
+                component={Link}
+                to={`/orders?open=${item.id}`}
+                size="compact-xs"
+                variant="light"
+                rightSection={<IconArrowRight size={12} />}
+              >
+                Відкрити
+              </Button>
+            </Stack>
           </Group>
         </Paper>
       ))}

@@ -10,3 +10,12 @@ body {
 table td {
   font-variant-numeric: tabular-nums;
 }
+
+/* A card or row that opens something: a light hover so it reads as clickable. */
+.hoverable {
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.hoverable:hover {
+  background-color: var(--mantine-color-default-hover);
+  border-color: var(--mantine-color-default-border);
+}
