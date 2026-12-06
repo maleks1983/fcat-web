@@ -258,6 +258,7 @@ export default function OrdersPage() {
         error={orders.error}
         columns={columns}
         rowKey={(o) => o.id}
+        tableId="orders"
         cardTitle={(o) => <OrderLink order={o} onOpen={setEditing} />}
         initialSort={{ key: 'trackingNumberIn', direction: 'desc' }}
         searchPlaceholder="ТТН, клієнт, телефон, продукт"

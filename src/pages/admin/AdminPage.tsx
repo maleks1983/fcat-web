@@ -159,8 +159,8 @@ export default function AdminPage() {
   return (
     <Group align="flex-start" gap="lg" wrap="nowrap">
       {wide && (
-        <Card withBorder radius="lg" padding="xs" w={230} style={{ flex: 'none', position: 'sticky', top: 76 }}>
-          <Stack gap="sm">
+        <Card withBorder radius="lg" padding={6} w={200} style={{ flex: 'none', position: 'sticky', top: 76 }}>
+          <Stack gap={6}>
             {GROUPS.map((group) => (
               <Box key={group.label}>
                 <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm" pt={4} pb={2}>
@@ -174,6 +174,7 @@ export default function AdminPage() {
                     active={section.path === current.path}
                     onClick={() => go(section.path)}
                     variant="light"
+                    py={6}
                     style={{ borderRadius: 'var(--mantine-radius-md)' }}
                   />
                 ))}
@@ -185,11 +186,8 @@ export default function AdminPage() {
 
       <Box style={{ flex: 1, minWidth: 0 }}>
         <Group justify="space-between" align="flex-end" mb="md" gap="sm">
-          <Stack gap={2}>
-            <Text size="xs" c="dimmed" fw={600} tt="uppercase">
-              Адміністрування
-            </Text>
-            <Title order={2}>{current.label}</Title>
+          <Stack gap={0}>
+            <Title order={3}>{current.label}</Title>
             <Text size="sm" c="dimmed">
               {current.hint}
             </Text>

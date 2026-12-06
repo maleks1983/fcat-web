@@ -157,7 +157,7 @@ export function PlansSection() {
       align: 'right',
       width: 80,
     },
-    { key: 'boxId', label: 'Коробка', hideOnMobile: true, editor: { type: 'number', min: 1 } },
+    { key: 'boxId', label: 'Коробка', hideOnMobile: true, hidden: true, editor: { type: 'number', min: 1 } },
     {
       key: 'state',
       label: 'Стан',
@@ -192,6 +192,7 @@ export function PlansSection() {
     {
       key: 'comment',
       wrap: true,
+      hidden: true,
       label: 'Коментар',
       editor: { type: 'textarea' },
       render: (p) => (
@@ -224,6 +225,7 @@ export function PlansSection() {
         error={plans.error}
         columns={columns}
         rowKey={(p) => p.id}
+        tableId="admin-plans"
         initialSort={{ key: 'planDate', direction: 'desc' }}
         searchPlaceholder="Продукт, замовлення, виконавець"
         onCellSave={saveCell}

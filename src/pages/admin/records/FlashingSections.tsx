@@ -70,7 +70,7 @@ export function RegistrationsSection() {
     },
     { key: 'firmwareName', label: 'Прошивка', render: (row) => dimmed(row.firmwareName), editor: { type: 'text' } },
     { key: 'mcuName', label: 'MCU', render: (row) => dimmed(row.mcuName), editor: { type: 'text' }, hideOnMobile: true },
-    { key: 'mcuId', label: 'MCU ID', render: (row) => mono(row.mcuId), editor: { type: 'text' }, hideOnMobile: true },
+    { key: 'mcuId', label: 'MCU ID', render: (row) => mono(row.mcuId), editor: { type: 'text' }, hideOnMobile: true, hidden: true },
     {
       key: 'result',
       label: 'Результат',
@@ -146,6 +146,7 @@ export function BoxReportsSection() {
       key: 'serialNumbersText',
       label: 'Список номерів',
       wrap: true,
+      hidden: true,
       render: (row) => (
         <Text size="xs" ff="monospace" lineClamp={2} maw={260} c={row.serialNumbersText ? undefined : 'dimmed'}>
           {row.serialNumbersText || '—'}

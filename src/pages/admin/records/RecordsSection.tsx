@@ -65,6 +65,7 @@ export function RecordsSection<T extends { id: number }>({
         error={records.error}
         columns={columns}
         rowKey={(row) => row.id}
+        tableId={`admin-${kind}`}
         searchPlaceholder={searchPlaceholder}
         pageSize={50}
         initialSort={{ key: 'createdAt', direction: 'desc' }}

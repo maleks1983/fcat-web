@@ -66,6 +66,7 @@ export function ClientsSection() {
       error={clients.error}
       columns={columns}
       rowKey={(client) => client.id}
+      tableId="admin-clients"
       cardTitle={(client) => (
         <Text fw={700}>
           {client.lastName} {client.firstName}

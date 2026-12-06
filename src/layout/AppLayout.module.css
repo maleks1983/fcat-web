@@ -22,6 +22,11 @@
   width: 100%;
   max-width: 1320px;
   margin-inline: auto;
+
+  /* Pages that are mostly wide tables use the whole screen. */
+  &[data-wide] {
+    max-width: 1880px;
+  }
 }
 
 .bottomBar {

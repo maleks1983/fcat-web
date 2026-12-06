@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
+  ActionIcon,
   Alert,
   Box,
   Card,
   Center,
+  Checkbox,
+  Menu,
+  Tooltip,
   Group,
   Pagination,
   ScrollArea,
@@ -16,11 +20,12 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
-import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
+import { useDebouncedValue, useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import {
   IconAlertTriangle,
   IconChevronDown,
   IconChevronUp,
+  IconColumns3,
   IconDatabaseOff,
   IconSearch,
   IconSelector,
@@ -49,6 +54,8 @@ export interface Column<T> {
   hideOnDesktop?: boolean;
   /** Long text that may wrap onto several lines; other cells stay on one line. */
   wrap?: boolean;
+  /** Hidden in the desktop table until switched on in the "Колонки" menu (needs tableId). */
+  hidden?: boolean;
 }
 
 interface Props<T> {
@@ -71,6 +78,8 @@ interface Props<T> {
   pageSize?: number;
   initialSort?: { key: string; direction: 'asc' | 'desc' };
   rowStyle?: (row: T) => React.CSSProperties | undefined;
+  /** Names the table so the columns chosen in the "Колонки" menu are kept between visits. */
+  tableId?: string;
 }
 
 const PAGE_SIZES = ['10', '25', '50', '100'];
@@ -91,7 +100,14 @@ export function DataTable<T>({
   pageSize: initialPageSize = 25,
   initialSort,
   rowStyle,
+  tableId,
 }: Props<T>) {
+  // Which optional columns are on: kept per table in the browser.
+  const [shown, setShown] = useLocalStorage<Record<string, boolean>>({
+    key: `fcat-columns:${tableId ?? 'none'}`,
+    defaultValue: {},
+  });
+  const isShown = (column: Column<T>) => shown[column.key] ?? !column.hidden;
   const isMobile = useMediaQuery('(max-width: 48em)');
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search, 200);
@@ -159,9 +175,34 @@ export function DataTable<T>({
         }}
         className={classes.search}
       />
-      {toolbar && (
+      {(toolbar || (tableId && !isMobile)) && (
         <Group gap="sm" wrap="wrap">
           {toolbar}
+          {tableId && !isMobile && (
+            <Menu closeOnItemClick={false} position="bottom-end" shadow="md">
+              <Menu.Target>
+                <Tooltip label="Колонки">
+                  <ActionIcon variant="default" size="lg" aria-label="Колонки">
+                    <IconColumns3 size={18} />
+                  </ActionIcon>
+                </Tooltip>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>Показувати колонки</Menu.Label>
+                {columns
+                  .filter((column) => !column.hideOnDesktop)
+                  .map((column) => (
+                    <Menu.Item
+                      key={column.key}
+                      leftSection={<Checkbox size="xs" readOnly checked={isShown(column)} tabIndex={-1} />}
+                      onClick={() => setShown((current) => ({ ...current, [column.key]: !isShown(column) }))}
+                    >
+                      {column.label}
+                    </Menu.Item>
+                  ))}
+              </Menu.Dropdown>
+            </Menu>
+          )}
         </Group>
       )}
     </Group>
@@ -288,7 +329,7 @@ export function DataTable<T>({
     );
   }
 
-  const tableColumns = columns.filter((column) => !column.hideOnDesktop);
+  const tableColumns = columns.filter((column) => !column.hideOnDesktop && (!tableId || isShown(column)));
 
   return (
     <Box>
