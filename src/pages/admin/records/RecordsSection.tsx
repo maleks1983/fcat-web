@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Group, Text } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
@@ -24,6 +25,10 @@ export function RecordsSection<T extends { id: number }>({
   columns,
   label,
   searchPlaceholder,
+  initialFrom,
+  sortKey = 'createdAt',
+  toolbarExtra,
+  rowActions,
 }: {
   kind: AdminRecordKind;
   /** "прошиту плату", "коробку": used in the delete question. */
@@ -32,9 +37,16 @@ export function RecordsSection<T extends { id: number }>({
   /** Name of a row in the delete question. */
   label: (row: T) => string;
   searchPlaceholder: string;
+  /** First day shown at first; a week ago by default. */
+  initialFrom?: string;
+  /** Column sorted newest first. */
+  sortKey?: string;
+  toolbarExtra?: ReactNode;
+  /** Replaces the delete button. */
+  rowActions?: (row: T) => ReactNode;
 }) {
   const [range, setRange] = useState<[string | null, string | null]>([
-    iso(dayjs().subtract(6, 'day')),
+    initialFrom ?? iso(dayjs().subtract(6, 'day')),
     iso(dayjs()),
   ]);
   const [from, to] = range;
@@ -48,7 +60,7 @@ export function RecordsSection<T extends { id: number }>({
 
   const save = useAction(
     ({ id, field, value }: { id: number; field: string; value: unknown }) => adminApi.patch(kind, id, field, value),
-    { invalidate: [['boxes'], ['plans']], success: 'Збережено' },
+    { invalidate: [['boxes'], ['plans'], ['journal']], success: 'Збережено' },
   );
   const remove = useDelete((id: number) => adminApi.remove(kind, id), { invalidate: [['boxes']], what });
 
@@ -68,9 +80,9 @@ export function RecordsSection<T extends { id: number }>({
         tableId={`admin-${kind}`}
         searchPlaceholder={searchPlaceholder}
         pageSize={50}
-        initialSort={{ key: 'createdAt', direction: 'desc' }}
+        initialSort={{ key: sortKey, direction: 'desc' }}
         onCellSave={(row, field, value) => save.run({ id: row.id, field, value }).then(() => undefined)}
-        rowActions={(row) => <RowActions onDelete={() => remove(row.id, label(row))} />}
+        rowActions={rowActions ?? ((row) => <RowActions onDelete={() => remove(row.id, label(row))} />)}
         toolbar={
           <Group gap="xs" wrap="nowrap">
             <DatePickerInput
@@ -84,6 +96,7 @@ export function RecordsSection<T extends { id: number }>({
               w={230}
               aria-label="Період"
             />
+            {toolbarExtra}
             {records.data && (
               <Text size="sm" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
                 {records.data.rows.length} зап.

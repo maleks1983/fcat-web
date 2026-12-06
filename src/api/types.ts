@@ -467,4 +467,18 @@ export interface AdminPerson {
   active: boolean;
 }
 
-export type AdminRecordKind = 'registrations' | 'box-reports' | 'replacements' | 'reworks';
+export type AdminRecordKind = 'registrations' | 'box-reports' | 'replacements' | 'reworks' | 'work-journal';
+
+/** A row of the work journal: how much of an operation a worker did on a day. */
+export interface AdminJournalEntry {
+  id: number;
+  date: string;
+  userId: string;
+  worker: string;
+  operationId: number;
+  operation: string;
+  quantity: number;
+  /** Corrected or added by hand: kept when the journal is rebuilt from the tasks. */
+  manual: boolean;
+  note: string | null;
+}

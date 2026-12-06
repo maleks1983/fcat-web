@@ -227,4 +227,7 @@ export const adminApi = {
   remove: (kind: AdminRecordKind | 'clients', id: number) => api.delete(`/api/admin/${kind}/${id}`),
   clients: () => api.get<AdminClient[]>('/api/admin/clients'),
   people: () => api.get<AdminPerson[]>('/api/admin/people'),
+  /** Adds a work journal row by hand (it replaces the automatic one of that day). */
+  addJournal: (row: { date: string; userId: string; operationId: number; quantity: number; note: string }) =>
+    api.post<{ id: number }>('/api/admin/work-journal', row),
 };
