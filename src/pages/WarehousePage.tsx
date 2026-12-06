@@ -1,0 +1,82 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Card, Grid, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+import { IconBox, IconSearch } from '@tabler/icons-react';
+import { keys, ordersApi } from '../api/endpoints';
+import { PageHeader } from '../components/common';
+import { Shipments } from '../components/Shipments';
+import { OrderStatusBadge } from '../components/common';
+
+export default function WarehousePage() {
+  const navigate = useNavigate();
+  const [box, setBox] = useState('');
+  const reworks = useQuery({ queryKey: keys.reworks, queryFn: ordersApi.homeReworks });
+  const inWork = (reworks.data ?? []).filter((item) => item.status !== 'AWAITING_SHIPMENT');
+
+  return (
+    <Stack gap="lg">
+      <PageHeader title="Склад" description="Посилки клієнтів, коробки з платами та відправка" />
+
+      <Card withBorder padding="md">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (box.trim()) navigate(`/box/${encodeURIComponent(box.trim())}`);
+          }}
+        >
+          <Group gap="sm" align="flex-end" wrap="wrap">
+            <TextInput
+              label="Відкрити коробку"
+              placeholder="Номер коробки"
+              leftSection={<IconBox size={16} />}
+              inputMode="numeric"
+              value={box}
+              onChange={(event) => setBox(event.currentTarget.value)}
+              style={{ flex: 1, minWidth: 200, maxWidth: 320 }}
+              size="md"
+            />
+            <Button type="submit" size="md" leftSection={<IconSearch size={16} />}>
+              Показати плати
+            </Button>
+          </Group>
+        </form>
+      </Card>
+
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, md: 6 }}>
+          <Stack gap="sm">
+            <Title order={4}>До відправки клієнтам</Title>
+            <Shipments />
+          </Stack>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 6 }}>
+          <Stack gap="sm">
+            <Title order={4}>Переробки в роботі</Title>
+            {inWork.length === 0 ? (
+              <Text c="dimmed" size="sm">
+                {reworks.isLoading ? 'Завантаження…' : 'Немає посилок у роботі'}
+              </Text>
+            ) : (
+              inWork.map((item) => (
+                <Card key={item.id} withBorder padding="sm" radius="md">
+                  <Group justify="space-between" wrap="nowrap">
+                    <Stack gap={0} style={{ minWidth: 0 }}>
+                      <Text fw={700} ff="monospace" size="sm">
+                        №{item.trackingNumberIn}
+                      </Text>
+                      <Text size="xs" c="dimmed" lineClamp={1}>
+                        {item.productName} · {item.quantity} шт
+                      </Text>
+                    </Stack>
+                    <OrderStatusBadge status={item.status} active={item.activeOperationStatus} />
+                  </Group>
+                </Card>
+              ))
+            )}
+          </Stack>
+        </Grid.Col>
+      </Grid>
+    </Stack>
+  );
+}

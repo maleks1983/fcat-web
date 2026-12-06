@@ -1,0 +1,12 @@
+:root {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
+}
+
+/* Numbers in tables line up. */
+table td {
+  font-variant-numeric: tabular-nums;
+}

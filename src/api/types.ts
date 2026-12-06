@@ -1,0 +1,340 @@
+// Shapes of the fcat backend DTOs (com.api.fcat.dto). Dates come as ISO strings.
+
+export type UserRole =
+  | 'ADMIN'
+  | 'OPERATOR'
+  | 'FLASHER'
+  | 'TESTER'
+  | 'WAREHOUSE_KEEPER'
+  | 'CASE_PRINTER';
+
+export type OrderStatus =
+  | 'IN_PROGRESS'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'AWAITING_CALLBACK'
+  | 'AWAITING_FLASH'
+  | 'AWAITING_DISASSEMBLY'
+  | 'AWAITING_TESTING'
+  | 'AWAITING_ASSEMBLY'
+  | 'AWAITING_SHIPMENT'
+  | 'RECEIVED';
+
+export type McuType = 'C011' | 'G030';
+export type WorkMode = 'AUTONOMOUS' | 'EXTENDED' | 'BOTH';
+
+export interface LoginResponse {
+  id: number | null;
+  username: string;
+  fullName: string;
+  token: string;
+  role: string | null;
+  roles: string[];
+}
+
+export interface User {
+  id: string;
+  firstName: string;
+  lastName: string;
+  secondName: string | null;
+  password: string | null;
+  roles: UserRole[];
+  phone: string;
+}
+
+export interface UserSave {
+  firstName: string;
+  lastName: string;
+  secondName: string | null;
+  password: string | null;
+  roles: UserRole[];
+  phone: string;
+}
+
+export interface Operation {
+  id: number;
+  number: number | null;
+  name: string;
+  standardSeconds: number | null;
+  coefficient: number | null;
+  active: boolean | null;
+}
+
+export type OperationSave = Omit<Operation, 'id'>;
+
+export interface Product {
+  id: number;
+  name: string;
+  description: string | null;
+  firmwareId: number | null;
+  firmwareName: string | null;
+  caseViewUrl: string | null;
+  caseTemplateUrl: string | null;
+  passportIncluded: boolean | null;
+  passportFileUrl: string | null;
+  instructionIncluded: boolean | null;
+  instructionFileUrl: string | null;
+  operations: Operation[];
+  c0FirmwareId: number | null;
+  c0FirmwareName: string | null;
+  g0FirmwareId: number | null;
+  g0FirmwareName: string | null;
+}
+
+export interface ProductSave {
+  name: string;
+  description: string | null;
+  firmwareId: number | null;
+  caseViewUrl: string | null;
+  caseTemplateUrl: string | null;
+  passportIncluded: boolean;
+  passportFileUrl: string | null;
+  instructionIncluded: boolean;
+  instructionFileUrl: string | null;
+  operationIds: number[];
+  c0FirmwareId: number | null;
+  g0FirmwareId: number | null;
+}
+
+export interface Firmware {
+  id: number;
+  name: string;
+  fileName: string | null;
+  dataChecksumSha256: string | null;
+  description: string | null;
+  mcuType: McuType | null;
+  workMode: WorkMode | null;
+  safetyTimerSeconds: number | null;
+  combatModeActivationTimeSeconds: number | null;
+  powerButtonHoldTimeSeconds: number | null;
+  selfDestructionTimeSeconds: number | null;
+  inertialActivationEnabled: boolean | null;
+  highPassFilterEnabled: boolean | null;
+  inertialActivationSensitivityG: number | null;
+  disarmResetsSelfInitiation: boolean | null;
+  signalLostResetsSelfInitiation: boolean | null;
+}
+
+export type FirmwareSave = Omit<Firmware, 'id' | 'fileName' | 'dataChecksumSha256'> & {
+  file?: File | null;
+};
+
+export interface DatePlan {
+  id: number;
+  boxId: number | null;
+  planDate: string;
+  productId: number | null;
+  productName: string | null;
+  firmwareId: number | null;
+  firmwareName: string | null;
+  c0FirmwareName: string | null;
+  g0FirmwareName: string | null;
+  middlePositionTest: boolean | null;
+  caseViewUrl: string | null;
+  passportType: string | null;
+  instructionIncluded: boolean | null;
+  quantity: number | null;
+  actualQuantity: number | null;
+  comment: string | null;
+  orderRequestId: number | null;
+  trackingNumberIn: number | null;
+  status: string | null;
+  rework: boolean | null;
+  started: boolean | null;
+  startedAt: string | null;
+  startedBy: string | null;
+  startedByUsername: string | null;
+  completed: boolean | null;
+  completedAt: string | null;
+}
+
+export interface DatePlanSave {
+  planDate: string;
+  productId: number | null;
+  orderRequestId: number | null;
+  quantity: number | null;
+  comment: string | null;
+}
+
+export interface AssignmentUser {
+  username: string;
+  displayName: string;
+}
+
+export interface Order {
+  id: number;
+  activeOperationStatus: string | null;
+  trackingNumberIn: number | null;
+  trackingNumberOut: number | null;
+  clientPhone: string | null;
+  clientName: string | null;
+  shipmentDate: string | null;
+  receivedDate: string | null;
+  startWorkDate: string | null;
+  returnShipmentDate: string | null;
+  quantity: number | null;
+  productId: number | null;
+  productName: string | null;
+  description: string | null;
+  status: OrderStatus;
+}
+
+/** GET /api/order-requests/{id}: the entity itself, with the client and the delivery address. */
+export interface OrderDetails {
+  id: number;
+  quantity: number | null;
+  trackingNumberIn: number | null;
+  trackingNumberOut: number | null;
+  shipmentDate: string | null;
+  receivedDate: string | null;
+  startWorkDate: string | null;
+  returnShipmentDate: string | null;
+  description: string | null;
+  status: OrderStatus;
+  addressToDelivery: string | null;
+  client: {
+    id: number;
+    firstName: string | null;
+    secondName: string | null;
+    lastName: string | null;
+    phone: string | null;
+  } | null;
+}
+
+export interface OrderCreate {
+  trackingNumberIn: number | null;
+  shipmentDate: string | null;
+  quantity: number | null;
+  productId: number | null;
+  description: string | null;
+  clientFirstName: string | null;
+  clientLastName: string | null;
+  clientSecondName: string | null;
+  clientPhone: string | null;
+}
+
+/** PATCH /api/order-requests/{id} replaces every field: always send the whole order. */
+export interface OrderUpdate {
+  quantity: number | null;
+  shipmentDate: string | null;
+  receivedDate: string | null;
+  startWorkDate: string | null;
+  returnShipmentDate: string | null;
+  trackingNumberOut: number | null;
+  description: string | null;
+  productId: number | null;
+  addressToDelivery: string | null;
+  status: OrderStatus | null;
+  clientFirstName: string | null;
+  clientLastName: string | null;
+  clientSecondName: string | null;
+  clientPhone: string | null;
+}
+
+export interface HomeRework {
+  id: number;
+  trackingNumberIn: number | null;
+  quantity: number | null;
+  status: OrderStatus;
+  activeOperationStatus: string | null;
+  productName: string | null;
+  boxIds: number[] | null;
+}
+
+export interface WorkShiftOperation {
+  id: number | null;
+  operationId: number | null;
+  operationName: string | null;
+  quantity: number | null;
+  standardSecondsTotal: number | null;
+}
+
+export interface WorkShift {
+  id: number;
+  userId: string;
+  userName: string | null;
+  workDate: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  actualSeconds: number | null;
+  standardSeconds: number | null;
+  status: 'IN_PROGRESS' | 'COMPLETED';
+  operations: WorkShiftOperation[] | null;
+}
+
+export interface WorkShiftSave {
+  userId: string;
+  workDate: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  operations: { operationId: number; quantity: number }[];
+}
+
+export interface OperationCompletion {
+  operationStatus: string;
+  quantity: number;
+  normativeSeconds: number;
+}
+
+export interface WorkerCompletion extends OperationCompletion {
+  worker: string;
+  workerUsername: string;
+}
+
+export interface FlashedSummary {
+  name: string;
+  firmware: string;
+  quantity: number;
+}
+
+export interface BoardOperation {
+  taskId: number | null;
+  operationStatus: string | null;
+  planDate: string | null;
+  quantity: number | null;
+  actualQuantity: number | null;
+  performedBy: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  completed: boolean | null;
+}
+
+export interface BoardHistory {
+  serialNumber: string;
+  registrationType: string | null;
+  datePlanId: number | null;
+  boxId: number | null;
+  firmwareName: string | null;
+  firmwarePath: string | null;
+  firmwareChecksumSha256: string | null;
+  mcuName: string | null;
+  flashResult: string | null;
+  stationName: string | null;
+  flashedAt: string | null;
+  orderRequestId: number | null;
+  trackingNumberIn: number | null;
+  trackingNumberOut: number | null;
+  productName: string | null;
+  orderStatus: string | null;
+  operations: BoardOperation[] | null;
+}
+
+export interface BoxBoard {
+  serialNumber: string;
+  firmwarePath: string | null;
+  flashedAt: string | null;
+}
+
+export interface MonthlyProductOrder {
+  trackingNumber: string;
+  counterparty: string | null;
+  phone: string | null;
+  quantity: number;
+}
+
+export interface MonthlyProductQuantity {
+  productName: string;
+  quantity: number;
+}

@@ -1,0 +1,193 @@
+import { useMemo, useState } from 'react';
+import {
+  Accordion,
+  Badge,
+  Button,
+  Group,
+  Progress,
+  SegmentedControl,
+  Stack,
+  Table,
+  Text,
+} from '@mantine/core';
+import type { DatePlan } from '../api/types';
+import { WorkBadge } from './common';
+import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
+import { formatTime } from '../lib/format';
+
+type StateFilter = 'all' | 'waiting' | 'active' | 'done';
+
+const ROWS_PER_GROUP = 8;
+const WORK_ORDER = Object.keys(WORK_LABELS);
+
+const stateOf = (plan: DatePlan): Exclude<StateFilter, 'all'> =>
+  plan.completed ? 'done' : plan.started ? 'active' : 'waiting';
+
+function StateBadge({ plan }: { plan: DatePlan }) {
+  const state = stateOf(plan);
+  if (state === 'done') return <Badge color="green" variant="light" tt="none">Виконано</Badge>;
+  if (state === 'active') return <Badge color="blue" tt="none">В роботі</Badge>;
+  return <Badge color="gray" variant="light" tt="none">Очікує</Badge>;
+}
+
+/**
+ * The day's plan for the admin: one block per kind of work with its progress, the tasks
+ * inside it as a compact table. Read-only: the admin watches, workers take tasks.
+ */
+export function PlanOverview({ plans }: { plans: DatePlan[] }) {
+  const [filter, setFilter] = useState<StateFilter>('all');
+
+  const groups = useMemo(() => {
+    const map = new Map<string, DatePlan[]>();
+    for (const plan of plans) {
+      const key = plan.status ?? 'OTHER';
+      map.set(key, [...(map.get(key) ?? []), plan]);
+    }
+    return [...map.entries()]
+      .sort(([a], [b]) => order(a) - order(b))
+      .map(([status, items]) => {
+        const qty = (p: DatePlan) => p.actualQuantity ?? p.quantity ?? 0;
+        const total = items.reduce((sum, p) => sum + (p.quantity ?? 0), 0);
+        const done = items.filter((p) => p.completed).reduce((sum, p) => sum + qty(p), 0);
+        const active = items.filter((p) => p.started && !p.completed).reduce((sum, p) => sum + (p.quantity ?? 0), 0);
+        return {
+          status,
+          items: items.filter((p) => filter === 'all' || stateOf(p) === filter),
+          all: items,
+          total,
+          done,
+          active,
+          waitingCount: items.filter((p) => stateOf(p) === 'waiting').length,
+          activeCount: items.filter((p) => stateOf(p) === 'active').length,
+          doneCount: items.filter((p) => stateOf(p) === 'done').length,
+        };
+      });
+  }, [plans, filter]);
+
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [showAll, setShowAll] = useState<Record<string, boolean>>({});
+
+  return (
+    <Stack gap="sm">
+      <SegmentedControl
+        value={filter}
+        onChange={(value) => setFilter(value as StateFilter)}
+        data={[
+          { value: 'all', label: `Усі ${plans.length}` },
+          { value: 'waiting', label: `Очікують ${plans.filter((p) => stateOf(p) === 'waiting').length}` },
+          { value: 'active', label: `В роботі ${plans.filter((p) => stateOf(p) === 'active').length}` },
+          { value: 'done', label: `Виконані ${plans.filter((p) => stateOf(p) === 'done').length}` },
+        ]}
+        w={{ base: '100%', sm: 'auto' }}
+        style={{ alignSelf: 'flex-start' }}
+      />
+      <Accordion
+        multiple
+        variant="separated"
+        radius="lg"
+        value={expanded}
+        onChange={setExpanded}
+        chevronPosition="right"
+      >
+        {groups.map((group) => {
+          const color = WORK_COLORS[group.status] ?? 'gray';
+          const rows = showAll[group.status] ? group.items : group.items.slice(0, ROWS_PER_GROUP);
+          return (
+            <Accordion.Item key={group.status} value={group.status}>
+              <Accordion.Control>
+                <Stack gap={6}>
+                  <Group justify="space-between" wrap="wrap" gap="xs">
+                    <Group gap="xs">
+                      <WorkBadge status={group.status} />
+                      <Text fw={700}>
+                        {group.done} / {group.total} шт
+                      </Text>
+                    </Group>
+                    <Group gap={6}>
+                      {group.waitingCount > 0 && (
+                        <Badge variant="light" color="gray" tt="none">очікує {group.waitingCount}</Badge>
+                      )}
+                      {group.activeCount > 0 && (
+                        <Badge variant="light" color="blue" tt="none">в роботі {group.activeCount}</Badge>
+                      )}
+                      {group.doneCount > 0 && (
+                        <Badge variant="light" color="green" tt="none">готово {group.doneCount}</Badge>
+                      )}
+                    </Group>
+                  </Group>
+                  <Progress.Root size="md" radius="xl">
+                    <Progress.Section value={pct(group.done, group.total)} color={color} />
+                    <Progress.Section value={pct(group.active, group.total)} color={color} style={{ opacity: 0.35 }} />
+                  </Progress.Root>
+                </Stack>
+              </Accordion.Control>
+              <Accordion.Panel>
+                {group.items.length === 0 ? (
+                  <Text c="dimmed" size="sm">
+                    Немає завдань з таким станом
+                  </Text>
+                ) : (
+                  <Table.ScrollContainer minWidth={520}>
+                    <Table verticalSpacing={6} highlightOnHover>
+                      <Table.Tbody>
+                        {rows.map((plan) => (
+                          <Table.Tr key={plan.id}>
+                            <Table.Td>
+                              <Text size="sm" fw={500}>
+                                {plan.productName}
+                              </Text>
+                              {plan.rework && (
+                                <Text size="xs" c="orange">
+                                  переробка №{plan.trackingNumberIn ?? plan.orderRequestId}
+                                </Text>
+                              )}
+                            </Table.Td>
+                            <Table.Td ta="right" fw={700} w={70}>
+                              {plan.actualQuantity ?? plan.quantity}
+                            </Table.Td>
+                            <Table.Td w={110}>
+                              <StateBadge plan={plan} />
+                            </Table.Td>
+                            <Table.Td>
+                              <Text size="sm">{plan.startedBy ?? '—'}</Text>
+                              {plan.startedAt && (
+                                <Text size="xs" c="dimmed">
+                                  {plan.completedAt
+                                    ? `${formatTime(plan.startedAt)}–${formatTime(plan.completedAt)}`
+                                    : `з ${formatTime(plan.startedAt)}`}
+                                </Text>
+                              )}
+                            </Table.Td>
+                          </Table.Tr>
+                        ))}
+                      </Table.Tbody>
+                    </Table>
+                  </Table.ScrollContainer>
+                )}
+                {group.items.length > ROWS_PER_GROUP && (
+                  <Button
+                    variant="subtle"
+                    size="xs"
+                    mt="xs"
+                    onClick={() => setShowAll((value) => ({ ...value, [group.status]: !value[group.status] }))}
+                  >
+                    {showAll[group.status] ? 'Згорнути' : `Показати всі (${group.items.length})`}
+                  </Button>
+                )}
+              </Accordion.Panel>
+            </Accordion.Item>
+          );
+        })}
+      </Accordion>
+    </Stack>
+  );
+}
+
+function order(status: string): number {
+  const index = WORK_ORDER.indexOf(status);
+  return index < 0 ? 99 : index;
+}
+
+function pct(part: number, total: number): number {
+  return total > 0 ? Math.min(100, (part / total) * 100) : 0;
+}

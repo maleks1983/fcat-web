@@ -1,0 +1,40 @@
+.list {
+  overflow: hidden;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  padding: 12px var(--mantine-spacing-md);
+
+  & + & {
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+
+  @media (max-width: $mantine-breakpoint-xs) {
+    grid-template-columns: 1fr auto;
+    gap: 8px var(--mantine-spacing-sm);
+  }
+}
+
+.main {
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.qty {
+  text-align: right;
+  min-width: 40px;
+}
+
+.take {
+  @media (max-width: $mantine-breakpoint-xs) {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}

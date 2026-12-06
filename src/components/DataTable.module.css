@@ -1,0 +1,66 @@
+.search {
+  flex: 1;
+  min-width: 200px;
+  max-width: 360px;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    max-width: none;
+  }
+}
+
+.scroll {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  max-height: calc(100dvh - 260px);
+}
+
+.table {
+  font-size: var(--mantine-font-size-sm);
+  /* Columns take the width of their content; the area scrolls sideways when they do not fit. */
+  width: max-content;
+  min-width: 100%;
+
+  & thead th {
+    white-space: nowrap;
+    background-color: var(--mantine-color-body);
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.wrap {
+  white-space: normal;
+  min-width: 180px;
+  max-width: 320px;
+}
+
+/* Row buttons stay visible at the right edge while the table scrolls sideways. */
+.actions {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background-color: var(--mantine-color-body);
+  box-shadow: -8px 0 8px -8px light-dark(rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.5));
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.sortIdle {
+  opacity: 0.35;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.cardActions {
+  border-top: 1px solid var(--mantine-color-default-border);
+}

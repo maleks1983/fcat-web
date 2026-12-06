@@ -1,0 +1,200 @@
+import { api, ApiError, downloadFile } from './client';
+import type {
+  AssignmentUser,
+  BoardHistory,
+  BoxBoard,
+  DatePlan,
+  DatePlanSave,
+  Firmware,
+  FirmwareSave,
+  FlashedSummary,
+  HomeRework,
+  LoginResponse,
+  MonthlyProductOrder,
+  MonthlyProductQuantity,
+  Operation,
+  OperationCompletion,
+  OperationSave,
+  Order,
+  OrderCreate,
+  OrderDetails,
+  OrderUpdate,
+  Product,
+  ProductSave,
+  User,
+  UserSave,
+  WorkerCompletion,
+  WorkShift,
+  WorkShiftSave,
+} from './types';
+
+/**
+ * Query keys. The first element is what the live stream invalidates: the server sends a topic
+ * (plans, orders, boxes, shifts) and every query under the matching keys reloads.
+ */
+export const keys = {
+  users: ['users'] as const,
+  operations: ['operations'] as const,
+  products: ['products'] as const,
+  firmware: ['firmware'] as const,
+  plans: (scope: string, ...rest: unknown[]) => ['plans', scope, ...rest] as const,
+  orders: ['orders'] as const,
+  order: (id: number) => ['orders', id] as const,
+  reworks: ['orders', 'home-reworks'] as const,
+  shifts: (scope: string, ...rest: unknown[]) => ['shifts', scope, ...rest] as const,
+  journal: (scope: string, ...rest: unknown[]) => ['journal', scope, ...rest] as const,
+  boxes: (scope: string, ...rest: unknown[]) => ['boxes', scope, ...rest] as const,
+};
+
+/** Live topic → query key prefixes to reload. */
+export const LIVE_TOPIC_KEYS: Record<string, string[]> = {
+  plans: ['plans', 'journal', 'orders'],
+  orders: ['orders', 'plans'],
+  boxes: ['boxes', 'orders'],
+  shifts: ['shifts'],
+};
+
+export const authApi = {
+  login: (username: string, password: string) =>
+    api.post<LoginResponse>('/api/auth/login', { username, password }),
+  logout: () => api.post<void>('/api/auth/logout'),
+};
+
+export const usersApi = {
+  list: () => api.get<User[]>('/api/users'),
+  create: (dto: UserSave) => api.post<User>('/api/users', dto),
+  update: (id: string, dto: UserSave) => api.put<User>(`/api/users/${id}`, dto),
+  remove: (id: string) => api.delete(`/api/users/${id}`),
+};
+
+export const operationsApi = {
+  list: (activeOnly = false) => api.get<Operation[]>('/api/operations', { activeOnly }),
+  create: (dto: OperationSave) => api.post<Operation>('/api/operations', dto),
+  update: (id: number, dto: OperationSave) => api.put<Operation>(`/api/operations/${id}`, dto),
+  remove: (id: number) => api.delete(`/api/operations/${id}`),
+};
+
+export const productsApi = {
+  list: () => api.get<Product[]>('/api/products'),
+  create: (dto: ProductSave) => api.post<Product>('/api/products', dto),
+  update: (id: number, dto: ProductSave) => api.put<Product>(`/api/products/${id}`, dto),
+  remove: (id: number) => api.delete(`/api/products/${id}`),
+  uploadFile: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post<{ url: string }>('/api/uploads/product-file', form);
+  },
+};
+
+function firmwareForm(dto: Partial<FirmwareSave>): FormData {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(dto)) {
+    if (value === null || value === undefined || value === '') continue;
+    if (value instanceof File) form.append(key, value);
+    else form.append(key, String(value));
+  }
+  return form;
+}
+
+export const firmwareApi = {
+  list: () => api.get<Firmware[]>('/api/firmware'),
+  create: (dto: FirmwareSave) => api.post<Firmware>('/api/firmware', firmwareForm(dto)),
+  update: (id: number, dto: Partial<FirmwareSave>) =>
+    api.put<Firmware>(`/api/firmware/${id}`, firmwareForm(dto)),
+  remove: (id: number) => api.delete(`/api/firmware/${id}`),
+  download: (firmware: Firmware) =>
+    downloadFile(`/api/firmware/${firmware.id}/download`, `${firmware.name || 'firmware'}.hex`),
+};
+
+export const plansApi = {
+  list: (params: { date?: string; orderRequestIds?: number[] } = {}) =>
+    api.get<DatePlan[]>('/api/date-plans', params),
+  myActive: () => api.get<DatePlan[]>('/api/date-plans/my-active'),
+  myCompleted: (date: string) => api.get<DatePlan[]>('/api/date-plans/my-completed', { date }),
+  assignees: () => api.get<AssignmentUser[]>('/api/date-plans/assignees'),
+  create: (dto: DatePlanSave) => api.post<DatePlan>('/api/date-plans', dto),
+  update: (id: number, dto: DatePlanSave) => api.put<DatePlan>(`/api/date-plans/${id}`, dto),
+  remove: (id: number) => api.delete(`/api/date-plans/${id}`),
+  start: (id: number) => api.post<void>(`/api/date-plans/${id}/start`),
+  complete: (id: number, actualQuantity?: number | null) =>
+    api.post<void>(`/api/date-plans/${id}/complete`, { actualQuantity: actualQuantity ?? null }),
+  split: (id: number, quantity: number, targetUsername: string) =>
+    api.post<DatePlan>(`/api/date-plans/${id}/split`, { quantity, targetUsername }),
+};
+
+export const ordersApi = {
+  list: () => api.get<Order[]>('/api/order-requests'),
+  get: (id: number) => api.get<OrderDetails>(`/api/order-requests/${id}`),
+  homeReworks: () => api.get<HomeRework[]>('/api/order-requests/home-reworks'),
+  monthlyProductQuantities: () =>
+    api.get<MonthlyProductQuantity[]>('/api/order-requests/monthly-product-quantities'),
+  monthlyProductOrders: (product: string) =>
+    api.get<MonthlyProductOrder[]>('/api/order-requests/monthly-product-orders', { product }),
+  create: (dto: OrderCreate) => api.post<void>('/api/order-requests', dto),
+  update: (id: number, dto: OrderUpdate) => api.patch<void>(`/api/order-requests/${id}`, dto),
+  remove: (id: number) => api.delete(`/api/order-requests/${id}`),
+  /** A known client by phone, or null. */
+  lookupClient: (phone: string) =>
+    api
+      .get<{ id: number; firstName: string | null; secondName: string | null; lastName: string | null; phone: string }>(
+        '/api/clients/lookup',
+        { phone },
+      )
+      .catch(() => null),
+};
+
+/** Builds the full PATCH body of an order: the server overwrites every field. */
+export function orderUpdateFrom(details: OrderDetails, productId: number | null): OrderUpdate {
+  return {
+    quantity: details.quantity,
+    shipmentDate: details.shipmentDate,
+    receivedDate: details.receivedDate,
+    startWorkDate: details.startWorkDate,
+    returnShipmentDate: details.returnShipmentDate,
+    trackingNumberOut: details.trackingNumberOut,
+    description: details.description,
+    productId,
+    addressToDelivery: details.addressToDelivery,
+    status: details.status,
+    clientFirstName: details.client?.firstName ?? null,
+    clientLastName: details.client?.lastName ?? null,
+    clientSecondName: details.client?.secondName ?? null,
+    clientPhone: details.client?.phone ?? null,
+  };
+}
+
+export const shiftsApi = {
+  list: () => api.get<WorkShift[]>('/api/work-shifts'),
+  activeAll: () => api.get<WorkShift[]>('/api/work-shifts/active-all'),
+  /** 404 from the server means "no open shift". */
+  myActive: () =>
+    api.get<WorkShift>('/api/work-shifts/my-active').catch((error) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }),
+  myMonthlyTotal: (month: string) =>
+    api.get<number>('/api/work-shifts/my-monthly-total', { month }),
+  startMy: () => api.post<WorkShift>('/api/work-shifts/start-my'),
+  completeMy: () => api.patch<WorkShift>('/api/work-shifts/complete-my'),
+  createManual: (dto: WorkShiftSave) => api.post<WorkShift>('/api/work-shifts/manual', dto),
+  update: (id: number, dto: WorkShiftSave) => api.put<WorkShift>(`/api/work-shifts/${id}`, dto),
+  remove: (id: number) => api.delete(`/api/work-shifts/${id}`),
+};
+
+export const journalApi = {
+  myCompletion: (from: string, to: string) =>
+    api.get<OperationCompletion[]>('/api/work-journal/my-completion', { from, to }),
+  completion: (from: string, to: string) =>
+    api.get<WorkerCompletion[]>('/api/work-journal/completion', { from, to }),
+  sync: () => api.post<{ saved: number }>('/api/date-plans/work-journal/sync'),
+};
+
+export const boardsApi = {
+  todaySummary: () => api.get<FlashedSummary[]>('/api/device-registrations/today-summary'),
+  box: (boxId: number | string) =>
+    api.get<BoxBoard[]>(`/api/device-registrations/box/${encodeURIComponent(String(boxId))}`),
+  history: (params: { serialNumber?: string; trackingNumber?: number; datePlanId?: number }) =>
+    api.get<BoardHistory[]>('/api/device-registrations/history', params),
+  monthlyExportXlsx: () =>
+    downloadFile('/api/device-registrations/monthly-export.xlsx', 'flashed-boards.xlsx'),
+};
