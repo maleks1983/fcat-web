@@ -289,6 +289,14 @@ export interface WorkerCompletion extends OperationCompletion {
   workerUsername: string;
 }
 
+/** A month of the work report: closed on the 1st of the next month, with time on shifts then. */
+export interface WorkMonth {
+  month: string;
+  /** Null while the month is open: its report is then summed live. */
+  closedAt: string | null;
+  hours: { worker: string; workerUsername: string; workedSeconds: number; shifts: number }[];
+}
+
 export interface FlashedSummary {
   name: string;
   firmware: string;

@@ -31,6 +31,7 @@ import type {
   UserSave,
   WorkerCompletion,
   WorkShift,
+  WorkMonth,
   WorkShiftSave,
 } from './types';
 
@@ -198,6 +199,10 @@ export const journalApi = {
   completion: (from: string, to: string) =>
     api.get<WorkerCompletion[]>('/api/work-journal/completion', { from, to }),
   sync: () => api.post<{ saved: number }>('/api/date-plans/work-journal/sync'),
+  /** month: "YYYY-MM". */
+  month: (month: string) => api.get<WorkMonth>(`/api/work-journal/months/${month}`),
+  /** Writes a month that is over again from the journal and the shifts (admin). */
+  closeMonth: (month: string) => api.post<WorkMonth>(`/api/work-journal/months/${month}/close`),
 };
 
 export const boardsApi = {

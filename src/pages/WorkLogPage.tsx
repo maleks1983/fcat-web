@@ -23,6 +23,8 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClock,
+  IconLock,
+  IconRefresh,
   IconPlus,
   IconUserCircle,
   IconUsers,
@@ -42,7 +44,7 @@ import {
   personName,
   today,
 } from "../lib/format";
-import { useDelete } from "../lib/mutations";
+import { useAction, useDelete } from "../lib/mutations";
 import { ShiftForm } from "./admin/ShiftsSection";
 import { CloseShiftButton, StartShiftButton } from "./worklog/ShiftActions";
 
@@ -350,6 +352,16 @@ function NormativeTab({
     queryKey: keys.shifts("all"),
     queryFn: shiftsApi.list,
   });
+  const monthInfo = useQuery({
+    queryKey: keys.journal("month", month),
+    queryFn: () => journalApi.month(month),
+  });
+  const closeMonth = useAction(() => journalApi.closeMonth(month), {
+    invalidate: [["journal"]],
+    success: "Місяць перераховано",
+  });
+  const closedAt = monthInfo.data?.closedAt ?? null;
+  const isPast = month < dayjs().format("YYYY-MM");
 
   // Hours worked per person, for the "норма" percentage.
   const worked = (from: string, to: string) => {
@@ -456,8 +468,48 @@ function NormativeTab({
         rows={monthly.data}
         loading={monthly.isLoading}
         worker={worker}
-        worked={worked(monthFrom, monthTo)}
+        worked={
+          closedAt
+            ? new Map(
+                (monthInfo.data?.hours ?? []).map((row) => [
+                  row.worker,
+                  row.workedSeconds,
+                ]),
+              )
+            : worked(monthFrom, monthTo)
+        }
         onWorker={onWorker}
+        aside={
+          isPast && monthInfo.data ? (
+            <Group gap="xs">
+              {closedAt ? (
+                <Tooltip label="Підсумки записано й більше не перераховуються щоразу. Після виправлень заднім числом натисніть «Перерахувати».">
+                  <Badge
+                    variant="light"
+                    color="teal"
+                    tt="none"
+                    leftSection={<IconLock size={12} />}
+                  >
+                    Закрито {dayjs(closedAt).format("DD.MM.YYYY HH:mm")}
+                  </Badge>
+                </Tooltip>
+              ) : (
+                <Badge variant="light" color="yellow" tt="none">
+                  Не закрито
+                </Badge>
+              )}
+              <Button
+                size="xs"
+                variant="default"
+                leftSection={<IconRefresh size={14} />}
+                loading={closeMonth.pending}
+                onClick={() => closeMonth.run(undefined)}
+              >
+                {closedAt ? "Перерахувати" : "Закрити місяць"}
+              </Button>
+            </Group>
+          ) : null
+        }
       />
     </Stack>
   );
@@ -486,6 +538,7 @@ function Report({
   worker,
   worked,
   onWorker,
+  aside,
 }: {
   title: string;
   rows: WorkerCompletion[] | undefined;
@@ -493,6 +546,8 @@ function Report({
   worker: string | null;
   worked: Map<string, number>;
   onWorker: (name: string) => void;
+  /** Shown to the right of the title. */
+  aside?: React.ReactNode;
 }) {
   const [showAll, setShowAll] = useState(false);
 
@@ -513,7 +568,10 @@ function Report({
 
   return (
     <Stack gap="sm">
-      <Title order={4}>{title}</Title>
+      <Group justify="space-between" gap="sm">
+        <Title order={4}>{title}</Title>
+        {aside}
+      </Group>
       {loading ? (
         <Skeleton height={140} radius="lg" />
       ) : operations.size === 0 ? (
