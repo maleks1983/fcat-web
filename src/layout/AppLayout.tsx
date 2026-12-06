@@ -164,7 +164,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </AppShell.Section>
       </AppShell.Navbar>
 
-      <AppShell.Main className={classes.main}>{children}</AppShell.Main>
+      <AppShell.Main>
+        <div className={classes.content}>{children}</div>
+      </AppShell.Main>
 
       {isMobile && (
         <AppShell.Footer className={classes.bottomBar}>

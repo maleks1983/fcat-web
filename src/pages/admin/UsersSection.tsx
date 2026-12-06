@@ -1,18 +1,22 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Badge,
   Button,
   Group,
+  ActionIcon,
   Modal,
   MultiSelect,
+  SegmentedControl,
+  Switch,
   PasswordInput,
   SimpleGrid,
   Stack,
   TextInput,
+  Tooltip,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconPlus } from '@tabler/icons-react';
+import { IconPlus, IconUserCheck, IconUserOff } from '@tabler/icons-react';
 import { keys, usersApi } from '../../api/endpoints';
 import type { User, UserRole, UserSave } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
@@ -20,7 +24,8 @@ import type { Column } from '../../components/DataTable';
 import { RowActions } from '../../components/common';
 import { ROLE_LABELS, toOptions } from '../../lib/labels';
 import { personName } from '../../lib/format';
-import { useAction, useDelete } from '../../lib/mutations';
+import { useAction } from '../../lib/mutations';
+import { confirmAction } from '../../lib/notify';
 
 const ROLE_OPTIONS = toOptions(ROLE_LABELS);
 const ROLE_COLORS: Record<UserRole, string> = {
@@ -40,7 +45,14 @@ function toSave(user: User): UserSave {
     phone: user.phone,
     roles: user.roles,
     password: null, // empty → the server keeps the current password
+    active: null, // null → the server keeps the current state
   };
+}
+
+export const isActive = (user: User) => user.active !== false;
+
+function fullName(user: User) {
+  return personName(user.lastName, user.firstName);
 }
 
 export function UsersSection() {
@@ -51,7 +63,29 @@ export function UsersSection() {
     ({ id, dto }: { id: string; dto: UserSave }) => usersApi.update(id, dto),
     { invalidate: [keys.users], success: 'Збережено' },
   );
-  const remove = useDelete(usersApi.remove, { invalidate: [keys.users], what: 'користувача' });
+  const [filter, setFilter] = useState<'active' | 'inactive' | 'all'>('active');
+  const users = query.data ?? [];
+  const inactiveCount = users.filter((user) => !isActive(user)).length;
+  const rows = useMemo(
+    () =>
+      query.data?.filter((user) => filter === 'all' || (filter === 'active') === isActive(user)),
+    [query.data, filter],
+  );
+
+  const setActive = async (user: User, active: boolean) => {
+    if (!active) {
+      const confirmed = await confirmAction({
+        title: 'Деактивувати користувача?',
+        message: `«${fullName(user)}» більше не зможе входити й отримувати завдання. Його зміни, завдання та журнал залишаться. Активувати знову можна будь-коли.`,
+        confirmLabel: 'Деактивувати',
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
+    await update
+      .run({ id: user.id, dto: { ...toSave(user), active } })
+      .catch(() => undefined);
+  };
 
   const columns: Column<User>[] = [
     {
@@ -79,12 +113,24 @@ export function UsersSection() {
         </Group>
       ),
     },
+    {
+      key: 'active',
+      label: 'Стан',
+      value: (user) => isActive(user),
+      render: (user) =>
+        isActive(user) ? (
+          <Badge color="teal" variant="light" tt="none">Активний</Badge>
+        ) : (
+          <Badge color="gray" variant="light" tt="none">Неактивний</Badge>
+        ),
+      searchable: false,
+    },
   ];
 
   return (
     <>
       <DataTable
-        rows={query.data}
+        rows={rows}
         loading={query.isLoading}
         error={query.error}
         columns={columns}
@@ -95,16 +141,39 @@ export function UsersSection() {
         onCellSave={(user, key, value) =>
           update.run({ id: user.id, dto: { ...toSave(user), [key]: value } }).then(() => undefined)
         }
+        rowStyle={(user) => (isActive(user) ? undefined : { opacity: 0.6 })}
         rowActions={(user) => (
-          <RowActions
-            onEdit={() => setEditing(user)}
-            onDelete={() => remove(user.id, personName(user.lastName, user.firstName))}
-          />
+          <RowActions onEdit={() => setEditing(user)}>
+            {isActive(user) ? (
+              <Tooltip label="Деактивувати">
+                <ActionIcon variant="subtle" color="red" onClick={() => void setActive(user, false)} aria-label="Деактивувати">
+                  <IconUserOff size={18} />
+                </ActionIcon>
+              </Tooltip>
+            ) : (
+              <Tooltip label="Активувати">
+                <ActionIcon variant="subtle" color="teal" onClick={() => void setActive(user, true)} aria-label="Активувати">
+                  <IconUserCheck size={18} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+          </RowActions>
         )}
         toolbar={
-          <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
-            Додати користувача
-          </Button>
+          <Group gap="sm">
+            <SegmentedControl
+              value={filter}
+              onChange={(value) => setFilter(value as typeof filter)}
+              data={[
+                { value: 'active', label: `Активні ${users.length - inactiveCount}` },
+                { value: 'inactive', label: `Неактивні ${inactiveCount}` },
+                { value: 'all', label: 'Усі' },
+              ]}
+            />
+            <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
+              Додати користувача
+            </Button>
+          </Group>
         }
       />
       {editing && <UserForm user={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
@@ -120,7 +189,7 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
 
   const form = useForm<UserSave>({
     initialValues: user
-      ? toSave(user)
+      ? { ...toSave(user), active: isActive(user) }
       : { firstName: '', lastName: '', secondName: '', phone: '', roles: ['OPERATOR'], password: '' },
     validate: {
       firstName: (value) => (value?.trim() ? null : "Вкажіть ім'я"),
@@ -165,6 +234,13 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
             />
           </SimpleGrid>
           <MultiSelect label="Ролі" withAsterisk data={ROLE_OPTIONS} {...form.getInputProps('roles')} />
+          {user && (
+            <Switch
+              label="Активний"
+              description="Неактивний користувач не може входити й отримувати завдання, його історія зберігається"
+              {...form.getInputProps('active', { type: 'checkbox' })}
+            />
+          )}
           <Group justify="flex-end" mt="sm">
             <Button variant="default" onClick={onClose}>
               Скасувати

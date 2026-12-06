@@ -26,14 +26,17 @@ function chime() {
   }
 }
 
-/** Tells the worker, with a toast and a chime, when tasks appear that were not there before. */
-export function useNewTaskAlert(plans: DatePlan[] | undefined) {
+/**
+ * Tells the worker, with a toast and a chime, when tasks appear that were not there before.
+ * While disabled it keeps track of the tasks silently, so nothing old is announced later.
+ */
+export function useNewTaskAlert(plans: DatePlan[] | undefined, enabled = true) {
   const known = useRef<Set<number> | null>(null);
 
   useEffect(() => {
     if (!plans) return;
     const ids = new Set(plans.map((plan) => plan.id));
-    if (known.current) {
+    if (known.current && enabled) {
       const fresh = plans.filter((plan) => !known.current!.has(plan.id));
       if (fresh.length) {
         chime();
@@ -50,5 +53,5 @@ export function useNewTaskAlert(plans: DatePlan[] | undefined) {
       }
     }
     known.current = ids;
-  }, [plans]);
+  }, [plans, enabled]);
 }

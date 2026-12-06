@@ -42,6 +42,8 @@ export interface User {
   password: string | null;
   roles: UserRole[];
   phone: string;
+  /** Deactivated users cannot log in; their history stays. Missing on older backends (= active). */
+  active?: boolean;
 }
 
 export interface UserSave {
@@ -51,6 +53,8 @@ export interface UserSave {
   password: string | null;
   roles: UserRole[];
   phone: string;
+  /** null or missing: keep as is. */
+  active?: boolean | null;
 }
 
 export interface Operation {
@@ -146,6 +150,8 @@ export interface DatePlan {
   startedAt: string | null;
   startedBy: string | null;
   startedByUsername: string | null;
+  /** Id of the user who took the task; null for older tasks (and older backends). */
+  startedByUserId?: string | null;
   completed: boolean | null;
   completedAt: string | null;
 }

@@ -46,22 +46,7 @@ function toSave(shift: WorkShift): WorkShiftSave {
 
 export function ShiftsSection() {
   const shifts = useQuery({ queryKey: keys.shifts('all'), queryFn: shiftsApi.list });
-  const users = useQuery({ queryKey: keys.users, queryFn: usersApi.list });
-  const operations = useQuery({ queryKey: keys.operations, queryFn: () => operationsApi.list() });
   const [editing, setEditing] = useState<WorkShift | 'new' | null>(null);
-
-  const userOptions = useMemo(
-    () =>
-      (users.data ?? []).map((u) => ({
-        value: u.id,
-        label: personName(u.lastName, u.firstName) || u.phone,
-      })),
-    [users.data],
-  );
-  const operationOptions = useMemo(
-    () => (operations.data ?? []).map((op) => ({ value: String(op.id), label: op.name })),
-    [operations.data],
-  );
 
   const update = useAction(
     ({ id, dto }: { id: number; dto: WorkShiftSave }) => shiftsApi.update(id, dto),
@@ -148,30 +133,43 @@ export function ShiftsSection() {
         }
       />
       {editing && (
-        <ShiftForm
-          shift={editing === 'new' ? null : editing}
-          users={userOptions}
-          operations={operationOptions}
-          onClose={() => setEditing(null)}
-        />
+        <ShiftForm shift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
       )}
     </>
   );
 }
 
-type Options = { value: string; label: string }[];
-
-function ShiftForm({
+/**
+ * Create or edit a work shift. For a new shift, preset can fill in the worker and the day
+ * (the shift then runs 08:00–17:00 by default).
+ */
+export function ShiftForm({
   shift,
-  users,
-  operations,
+  preset,
   onClose,
 }: {
   shift: WorkShift | null;
-  users: Options;
-  operations: Options;
+  preset?: { userId: string; workDate: string };
   onClose: () => void;
 }) {
+  const usersQuery = useQuery({ queryKey: keys.users, queryFn: usersApi.list });
+  const operationsQuery = useQuery({ queryKey: keys.operations, queryFn: () => operationsApi.list() });
+  const users = useMemo(
+    () =>
+      (usersQuery.data ?? [])
+        // Deactivated people are not offered, unless the shift being edited is theirs.
+        .filter((u) => u.active !== false || u.id === shift?.userId)
+        .map((u) => ({
+        value: u.id,
+        label: personName(u.lastName, u.firstName) || u.phone,
+      })),
+    [usersQuery.data, shift?.userId],
+  );
+  const operations = useMemo(
+    () => (operationsQuery.data ?? []).map((op) => ({ value: String(op.id), label: op.name })),
+    [operationsQuery.data],
+  );
+  const presetDay = preset ? dayjs(preset.workDate) : null;
   const save = useAction(
     (dto: WorkShiftSave) => (shift ? shiftsApi.update(shift.id, dto) : shiftsApi.createManual(dto)),
     { invalidate: [['shifts']], success: 'Зміну збережено' },
@@ -179,10 +177,14 @@ function ShiftForm({
 
   const form = useForm({
     initialValues: {
-      userId: shift?.userId ?? (null as string | null),
-      workDate: dayjs(shift?.workDate ?? undefined).toDate() as Date | null,
-      startedAt: shift?.startedAt ? dayjs(shift.startedAt).toDate() : (dayjs().hour(8).minute(0).toDate() as Date | null),
-      finishedAt: shift?.finishedAt ? dayjs(shift.finishedAt).toDate() : (null as Date | null),
+      userId: shift?.userId ?? preset?.userId ?? (null as string | null),
+      workDate: dayjs(shift?.workDate ?? preset?.workDate ?? undefined).toDate() as Date | null,
+      startedAt: shift?.startedAt
+        ? dayjs(shift.startedAt).toDate()
+        : ((presetDay ?? dayjs()).hour(8).minute(0).second(0).toDate() as Date | null),
+      finishedAt: shift?.finishedAt
+        ? dayjs(shift.finishedAt).toDate()
+        : ((presetDay ? presetDay.hour(17).minute(0).second(0).toDate() : null) as Date | null),
       operations: (shift?.operations ?? [])
         .filter((op) => op.operationId !== null)
         .map((op) => ({ operationId: String(op.operationId), quantity: op.quantity ?? 0 })),
@@ -196,7 +198,7 @@ function ShiftForm({
   });
 
   return (
-    <Modal opened onClose={onClose} title={shift ? 'Редагування зміни' : 'Нова зміна'} size="lg">
+    <Modal opened onClose={onClose} title={shift ? 'Редагування зміни' : preset ? 'Додати час роботи' : 'Нова зміна'} size="lg">
       <form
         onSubmit={form.onSubmit(async (v) => {
           try {

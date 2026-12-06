@@ -17,8 +17,11 @@
   font-weight: 500;
 }
 
-.main {
-  max-width: 1600px;
+/* Page content: one centred column of a readable width on wide screens. */
+.content {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
 }
 
 .bottomBar {

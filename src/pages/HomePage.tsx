@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -7,12 +7,15 @@ import {
   Card,
   Grid,
   Group,
+  Modal,
+  ScrollArea,
   SegmentedControl,
   SimpleGrid,
   Skeleton,
   Stack,
   Table,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
@@ -21,8 +24,10 @@ import {
   IconCalendarCheck,
   IconCircleCheck,
   IconCpu,
+  IconLock,
   IconMoodSmile,
   IconPlayerPlay,
+  IconSearch,
   IconTruck,
   IconUsersGroup,
 } from '@tabler/icons-react';
@@ -38,6 +43,8 @@ import { TaskCard } from '../components/TaskCard';
 import { TaskList } from '../components/TaskList';
 import { formatNumber, formatTime, today } from '../lib/format';
 import { useNewTaskAlert } from '../lib/useNewTaskAlert';
+import { workLabel } from '../lib/labels';
+import type { DatePlan, WorkShift } from '../api/types';
 
 function greeting(): string {
   const hour = dayjs().hour();
@@ -103,7 +110,9 @@ function WorkerHome() {
     () => (todayPlans.data ?? []).filter((plan) => !plan.started && !plan.completed),
     [todayPlans.data],
   );
-  useNewTaskAlert(todayPlans.data ? available : undefined);
+  // A worker does one task at a time: other tasks stay hidden until the current one is closed.
+  const busy = (myActive.data?.length ?? 0) > 0;
+  useNewTaskAlert(todayPlans.data ? available : undefined, !busy && !myActive.isLoading);
 
   const doneQty = (myDone.data ?? []).reduce((sum, p) => sum + (p.actualQuantity ?? p.quantity ?? 0), 0);
 
@@ -145,8 +154,21 @@ function WorkerHome() {
         </Section>
       )}
 
+      {busy ? (
+        <Card withBorder radius="lg" padding="lg">
+          <Group gap="md" wrap="nowrap">
+            <IconLock size={32} stroke={1.4} color="var(--mantine-color-dimmed)" style={{ flex: 'none' }} />
+            <Stack gap={2}>
+              <Text fw={600}>Спочатку завершіть поточне завдання</Text>
+              <Text size="sm" c="dimmed">
+                Нові завдання з'являться тут, щойно ви натиснете «Готово» або передасте завдання.
+              </Text>
+            </Stack>
+          </Group>
+        </Card>
+      ) : (
       <Section title="Доступні завдання" count={todayPlans.data ? available.length : undefined}>
-        {todayPlans.isLoading ? (
+        {todayPlans.isLoading || myActive.isLoading ? (
           <Skeleton height={220} radius="lg" />
         ) : available.length ? (
           <TaskList plans={available} canTake />
@@ -157,6 +179,7 @@ function WorkerHome() {
           />
         )}
       </Section>
+      )}
 
       {hasRole('WAREHOUSE_KEEPER') && (
         <Section title="Посилки до відправки">
@@ -168,6 +191,137 @@ function WorkerHome() {
 }
 
 /* ───────────────────────────── admin ───────────────────────────── */
+
+const SHIFT_PREVIEW = 8;
+
+type ShiftRow = { id: number; name: string; startedAt: string | null; task: DatePlan | null };
+
+/** Who is on shift, and what each one is doing. Stays short however many people are on shift. */
+function OnShiftCard({ shifts, loading, plans }: { shifts?: WorkShift[]; loading: boolean; plans: DatePlan[] }) {
+  const [opened, setOpened] = useState(false);
+
+  const rows = useMemo<ShiftRow[]>(() => {
+    // Tasks in progress, by the id of the worker. Older tasks have no id, only the name.
+    const byUserId = new Map<string, DatePlan>();
+    const byName = new Map<string, DatePlan>();
+    for (const plan of plans) {
+      if (!plan.started || plan.completed) continue;
+      if (plan.startedByUserId) byUserId.set(plan.startedByUserId, plan);
+      else if (plan.startedBy) byName.set(plan.startedBy, plan);
+    }
+    return (shifts ?? [])
+      .map((shift) => ({
+        id: shift.id,
+        name: shift.userName ?? '—',
+        startedAt: shift.startedAt,
+        task: byUserId.get(shift.userId) ?? (shift.userName ? byName.get(shift.userName) : undefined) ?? null,
+      }))
+      // Free people first: they are the ones who may need a task.
+      .sort((a, b) => Number(Boolean(a.task)) - Number(Boolean(b.task)) || a.name.localeCompare(b.name, 'uk'));
+  }, [shifts, plans]);
+
+  const busy = rows.filter((row) => row.task).length;
+
+  return (
+    <Card withBorder padding="md">
+      <Group justify="space-between" mb="sm" wrap="nowrap">
+        <Title order={5}>Хто на зміні</Title>
+        {rows.length > 0 && (
+          <Group gap={6} wrap="nowrap">
+            <Badge variant="light" color="blue" tt="none">
+              в роботі {busy}
+            </Badge>
+            <Badge variant="light" color="gray" tt="none">
+              вільні {rows.length - busy}
+            </Badge>
+          </Group>
+        )}
+      </Group>
+      {rows.length ? (
+        <Stack gap={6}>
+          {rows.slice(0, SHIFT_PREVIEW).map((row) => (
+            <ShiftLine key={row.id} row={row} />
+          ))}
+          {rows.length > SHIFT_PREVIEW && (
+            <Button variant="subtle" size="xs" onClick={() => setOpened(true)}>
+              Показати всіх ({rows.length})
+            </Button>
+          )}
+        </Stack>
+      ) : (
+        <Text c="dimmed" size="sm">
+          {loading ? 'Завантаження…' : 'Ніхто не на зміні'}
+        </Text>
+      )}
+      {opened && <ShiftListModal rows={rows} onClose={() => setOpened(false)} />}
+    </Card>
+  );
+}
+
+function ShiftLine({ row }: { row: ShiftRow }) {
+  return (
+    <Group justify="space-between" wrap="nowrap" gap="xs">
+      <Stack gap={0} style={{ minWidth: 0 }}>
+        <Text size="sm" lineClamp={1}>
+          {row.name}
+        </Text>
+        <Text size="xs" c={row.task ? 'blue' : 'dimmed'} lineClamp={1}>
+          {row.task ? `${workLabel(row.task.status)} · ${row.task.productName ?? ''}` : 'без завдання'}
+        </Text>
+      </Stack>
+      <Text size="xs" c="dimmed" style={{ flex: 'none' }}>
+        з {formatTime(row.startedAt)}
+      </Text>
+    </Group>
+  );
+}
+
+function ShiftListModal({ rows, onClose }: { rows: ShiftRow[]; onClose: () => void }) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'busy' | 'free'>('all');
+  const needle = query.trim().toLowerCase();
+  const shown = rows.filter(
+    (row) =>
+      (filter === 'all' || (filter === 'busy') === Boolean(row.task)) &&
+      (!needle || row.name.toLowerCase().includes(needle)),
+  );
+
+  return (
+    <Modal opened onClose={onClose} title={`На зміні: ${rows.length}`} size="md">
+      <Stack gap="sm">
+        <TextInput
+          placeholder="Пошук за прізвищем"
+          leftSection={<IconSearch size={16} />}
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          data-autofocus
+        />
+        <SegmentedControl
+          fullWidth
+          value={filter}
+          onChange={(value) => setFilter(value as typeof filter)}
+          data={[
+            { value: 'all', label: `Усі ${rows.length}` },
+            { value: 'busy', label: `В роботі ${rows.filter((r) => r.task).length}` },
+            { value: 'free', label: `Вільні ${rows.filter((r) => !r.task).length}` },
+          ]}
+        />
+        <ScrollArea.Autosize mah="60vh">
+          <Stack gap={8} pr="sm">
+            {shown.map((row) => (
+              <ShiftLine key={row.id} row={row} />
+            ))}
+            {!shown.length && (
+              <Text c="dimmed" size="sm" ta="center" py="md">
+                Нікого не знайдено
+              </Text>
+            )}
+          </Stack>
+        </ScrollArea.Autosize>
+      </Stack>
+    </Modal>
+  );
+}
 
 function AdminHome() {
   const date = today();
@@ -242,29 +396,7 @@ function AdminHome() {
 
         <Grid.Col span={{ base: 12, lg: 4 }}>
           <Stack gap="lg">
-            <Card withBorder padding="md">
-              <Title order={5} mb="sm">
-                Хто на зміні
-              </Title>
-              {shifts.data?.length ? (
-                <Stack gap={6}>
-                  {shifts.data.map((shift) => (
-                    <Group key={shift.id} justify="space-between" wrap="nowrap">
-                      <Text size="sm" lineClamp={1}>
-                        {shift.userName}
-                      </Text>
-                      <Badge variant="light" color="teal" tt="none">
-                        з {formatTime(shift.startedAt)}
-                      </Badge>
-                    </Group>
-                  ))}
-                </Stack>
-              ) : (
-                <Text c="dimmed" size="sm">
-                  {shifts.isLoading ? 'Завантаження…' : 'Ніхто не на зміні'}
-                </Text>
-              )}
-            </Card>
+            <OnShiftCard shifts={shifts.data} loading={shifts.isLoading} plans={list} />
 
             <Card withBorder padding="md">
               <Title order={5} mb="sm">
