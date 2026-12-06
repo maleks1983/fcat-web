@@ -19,7 +19,8 @@ import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { keys, ordersApi, plansApi, productsApi } from '../../api/endpoints';
+import { adminApi, keys, ordersApi, plansApi, productsApi } from '../../api/endpoints';
+import { WORK_LABELS } from '../../lib/labels';
 import type { DatePlan, DatePlanSave } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
@@ -35,6 +36,27 @@ const toSave = (plan: DatePlan): DatePlanSave => ({
   quantity: plan.quantity,
   comment: plan.comment,
 });
+
+/** Table columns saved through PATCH /api/admin/date-plans/{id}, and the field each one is there. */
+const ADMIN_FIELDS: Record<string, string> = {
+  status: 'operationStatus',
+  state: 'state',
+  assigneeId: 'assigneeId',
+  startedAt: 'startedAt',
+  completedAt: 'completedAt',
+  actualQuantity: 'actualQuantity',
+  boxId: 'boxId',
+};
+
+const OPERATION_OPTIONS = ['AWAITING_DISASSEMBLY', 'AWAITING_FLASH', 'AWAITING_TESTING', 'AWAITING_ASSEMBLY'].map(
+  (value) => ({ value, label: WORK_LABELS[value] }),
+);
+
+const STATE_OPTIONS = [
+  { value: 'WAITING', label: 'Очікує' },
+  { value: 'IN_PROGRESS', label: 'В роботі' },
+  { value: 'DONE', label: 'Виконано' },
+];
 
 const idOrNull = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number(value));
 
@@ -75,6 +97,19 @@ export function PlansSection() {
     ({ id, dto }: { id: number; dto: DatePlanSave }) => plansApi.update(id, dto),
     { invalidate: [['plans'], keys.orders], success: 'Збережено' },
   );
+  const patch = useAction(
+    ({ id, field, value }: { id: number; field: string; value: unknown }) => adminApi.patch('date-plans', id, field, value),
+    { invalidate: [['plans'], keys.orders, ['journal']], success: 'Збережено' },
+  );
+  const people = useQuery({ queryKey: ['admin', 'people'], queryFn: adminApi.people, staleTime: 60_000 });
+  const peopleOptions = useMemo(
+    () =>
+      (people.data ?? []).map((person) => ({
+        value: person.id,
+        label: person.active ? person.name : `${person.name} (неактивний)`,
+      })),
+    [people.data],
+  );
   const remove = useDelete(plansApi.remove, { invalidate: [['plans'], keys.orders], what: 'завдання' });
 
   const columns: Column<DatePlan>[] = [
@@ -89,6 +124,7 @@ export function PlansSection() {
       key: 'status',
       label: 'Робота',
       render: (p) => <WorkBadge status={p.status} />,
+      editor: { type: 'select', options: OPERATION_OPTIONS },
     },
     {
       key: 'productId',
@@ -112,38 +148,46 @@ export function PlansSection() {
         ),
       editor: { type: 'select', options: orderOptions, clearable: true },
     },
+    { key: 'quantity', label: 'План', editor: { type: 'number', min: 1 }, align: 'right', width: 80 },
     {
-      key: 'quantity',
-      label: 'Кількість',
-      editor: { type: 'number', min: 1 },
-      render: (p) =>
-        p.actualQuantity !== null && p.actualQuantity !== undefined && p.actualQuantity !== p.quantity
-          ? `${p.actualQuantity} / ${p.quantity}`
-          : String(p.quantity ?? '—'),
+      key: 'actualQuantity',
+      label: 'Факт',
+      editor: { type: 'number', min: 0 },
+      render: (p) => (p.actualQuantity == null ? <Text c="dimmed" span>—</Text> : String(p.actualQuantity)),
       align: 'right',
+      width: 80,
     },
-    { key: 'boxId', label: 'Коробка', hideOnMobile: true },
+    { key: 'boxId', label: 'Коробка', hideOnMobile: true, editor: { type: 'number', min: 1 } },
     {
       key: 'state',
       label: 'Стан',
-      value: (p) => (p.completed ? 2 : p.started ? 1 : 0),
+      value: (p) => (p.completed ? 'DONE' : p.started ? 'IN_PROGRESS' : 'WAITING'),
       render: planState,
       searchable: false,
+      editor: { type: 'select', options: STATE_OPTIONS },
     },
     {
-      key: 'startedBy',
+      key: 'assigneeId',
       label: 'Виконавець',
-      render: (p) =>
-        p.startedBy ? (
-          <Stack gap={0}>
-            <Text size="sm">{p.startedBy}</Text>
-            <Text size="xs" c="dimmed">
-              {p.completedAt ? `завершено ${formatDateTime(p.completedAt)}` : `почато ${formatDateTime(p.startedAt)}`}
-            </Text>
-          </Stack>
-        ) : (
-          <Text c="dimmed" span>—</Text>
-        ),
+      value: (p) => p.startedByUserId ?? null,
+      render: (p) => (p.startedBy ? <Text size="sm">{p.startedBy}</Text> : <Text c="dimmed" span>—</Text>),
+      editor: { type: 'select', options: peopleOptions, clearable: true },
+    },
+    {
+      key: 'startedAt',
+      label: 'Почато',
+      render: (p) => (p.startedAt ? formatDateTime(p.startedAt) : <Text c="dimmed" span>—</Text>),
+      editor: (p) => (p.startedByUserId ? { type: 'datetime', clearable: !p.completedAt } : null),
+      searchable: false,
+      hideOnMobile: true,
+    },
+    {
+      key: 'completedAt',
+      label: 'Завершено',
+      render: (p) => (p.completedAt ? formatDateTime(p.completedAt) : <Text c="dimmed" span>—</Text>),
+      editor: (p) => (p.startedAt ? { type: 'datetime', clearable: true } : null),
+      searchable: false,
+      hideOnMobile: true,
     },
     {
       key: 'comment',
@@ -160,6 +204,9 @@ export function PlansSection() {
   ];
 
   const saveCell = (plan: DatePlan, key: string, value: unknown) => {
+    // Fields the ordinary plan form does not have go through the admin correction endpoint.
+    const adminField = ADMIN_FIELDS[key];
+    if (adminField) return patch.run({ id: plan.id, field: adminField, value }).then(() => undefined);
     const dto = toSave(plan);
     if (key === 'productId' || key === 'orderRequestId') dto[key] = idOrNull(value);
     else (dto as unknown as Record<string, unknown>)[key] = value;

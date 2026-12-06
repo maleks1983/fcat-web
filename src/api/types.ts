@@ -379,3 +379,90 @@ export interface BoxReport {
   stationName: string | null;
   serialNumbers: string[] | null;
 }
+
+/* ───── Admin panel records ───── */
+
+export interface AdminPage<T> {
+  rows: T[];
+  /** More rows matched than the server returns: narrow the period. */
+  truncated: boolean;
+}
+
+export interface AdminRegistration {
+  id: number;
+  createdAt: string;
+  serialNumber: string;
+  mcuId: string;
+  mcuName: string;
+  firmwareName: string;
+  registrationType: string;
+  result: string;
+  stationName: string;
+  flasherId: number | null;
+  worker: string | null;
+  datePlanId: number | null;
+  orderRequestId: number | null;
+  trackingNumberIn: number | null;
+}
+
+export interface AdminBoxReport {
+  id: number;
+  createdAt: string;
+  boxNumber: number;
+  quantity: number;
+  firmwareName: string;
+  firstSerial: string;
+  lastSerial: string;
+  serialNumbersText: string;
+  stationName: string;
+  flasherId: number | null;
+  worker: string | null;
+}
+
+export interface AdminReplacement {
+  id: number;
+  createdAt: string;
+  oldSerial: string;
+  newSerial: string;
+  oldMcuId: string;
+  newMcuId: string;
+  mcuName: string;
+  firmwareName: string;
+  boxNumber: number | null;
+  stationName: string;
+  flasherId: number | null;
+  worker: string | null;
+}
+
+export interface AdminRework {
+  id: number;
+  createdAt: string;
+  serialNumber: string;
+  firmwareName: string;
+  mcuName: string;
+  result: string;
+  stationName: string;
+  flasherId: number | null;
+  worker: string | null;
+  orderRequestId: number | null;
+  trackingNumberIn: number | null;
+}
+
+export interface AdminClient {
+  id: number;
+  lastName: string;
+  firstName: string;
+  secondName: string | null;
+  phone: string;
+  orders: number;
+  lastShipmentDate: string | null;
+}
+
+export interface AdminPerson {
+  id: string;
+  flasherId: number | null;
+  name: string;
+  active: boolean;
+}
+
+export type AdminRecordKind = 'registrations' | 'box-reports' | 'replacements' | 'reworks';

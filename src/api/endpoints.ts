@@ -1,5 +1,9 @@
 import { api, ApiError, downloadFile } from './client';
 import type {
+  AdminClient,
+  AdminPage,
+  AdminPerson,
+  AdminRecordKind,
   BoardReplacement,
   BoxReport,
   AssignmentUser,
@@ -207,4 +211,15 @@ export const boardsApi = {
   boxesOf: (serial: string) => api.get<BoxReport[]>('/api/box-reports', { serial }),
   monthlyExportXlsx: () =>
     downloadFile('/api/device-registrations/monthly-export.xlsx', 'flashed-boards.xlsx'),
+};
+
+/** Admin panel: records corrected one field at a time ({ field, value }). */
+export const adminApi = {
+  records: <T>(kind: AdminRecordKind, from: string, to: string) =>
+    api.get<AdminPage<T>>(`/api/admin/${kind}`, { from, to }),
+  patch: (kind: AdminRecordKind | 'clients' | 'date-plans', id: number, field: string, value: unknown) =>
+    api.patch<void>(`/api/admin/${kind}/${id}`, { field, value }),
+  remove: (kind: AdminRecordKind | 'clients', id: number) => api.delete(`/api/admin/${kind}/${id}`),
+  clients: () => api.get<AdminClient[]>('/api/admin/clients'),
+  people: () => api.get<AdminPerson[]>('/api/admin/people'),
 };

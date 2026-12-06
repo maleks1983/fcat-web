@@ -50,11 +50,23 @@ export default function OrdersPage() {
   const [filter, setFilter] = useState<Filter>('active');
   const [group, setGroup] = useState<Group4 | null>(null);
   const [client, setClient] = useState<{ phone: string | null; name: string | null } | null>(null);
+  const [params, setParams] = useSearchParams();
+
+  // /orders?client=<phone> (from the clients table) shows that client's orders, closed ones too.
+  const clientParam = params.get('client');
+  useEffect(() => {
+    if (!clientParam) return;
+    setClient({ phone: clientParam, name: null });
+    setFilter('all');
+    setParams((current) => {
+      current.delete('client');
+      return current;
+    }, { replace: true });
+  }, [clientParam, setParams]);
   const [period, setPeriod] = useState<Period | null>(null);
   const [editing, setEditing] = useState<Order | 'new' | null>(null);
 
   // /orders?open=<id> (from the home page) opens that order's window once the list is loaded.
-  const [params, setParams] = useSearchParams();
   const openId = Number(params.get('open'));
   useEffect(() => {
     if (!openId || !orders.data) return;
@@ -257,7 +269,7 @@ export default function OrdersPage() {
                 rightSection={<CloseButton size="xs" component="span" aria-label="Усі клієнти" />}
                 onClick={() => setClient(null)}
               >
-                {client.name || client.phone}
+                {client.name || orders.data?.find((o) => o.clientPhone === client.phone)?.clientName || client.phone}
               </Button>
             )}
             <PeriodFilter value={period} onChange={setPeriod} />

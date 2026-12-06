@@ -14,7 +14,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
+import { DateInput, DateTimePicker } from '@mantine/dates';
 import { IconCheck, IconPencil, IconX } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import classes from './EditableValue.module.css';
@@ -28,7 +28,9 @@ export type EditorSpec =
   | { type: 'boolean' }
   | { type: 'select'; options: Option[]; clearable?: boolean }
   | { type: 'multiselect'; options: Option[] }
-  | { type: 'date' };
+  | { type: 'date'; clearable?: boolean }
+  /** Date and time; saved as a local ISO date-time (YYYY-MM-DDTHH:mm:ss). */
+  | { type: 'datetime'; clearable?: boolean };
 
 interface Props {
   /** Current value in its raw form (string, number, boolean, string[], ISO date). */
@@ -208,10 +210,23 @@ export function EditableValue({ value, display, editor, onSave, disabled }: Prop
           {...common}
           valueFormat="DD.MM.YYYY"
           value={draft ? dayjs(String(draft)).toDate() : null}
-          clearable
+          clearable={editor.clearable ?? true}
           popoverProps={{ withinPortal: true }}
           onChange={(next) => void commit(next ? dayjs(next).format('YYYY-MM-DD') : null)}
           onBlur={cancel}
+        />
+      );
+      break;
+    case 'datetime':
+      input = (
+        <DateTimePicker
+          {...common}
+          valueFormat="DD.MM.YYYY HH:mm"
+          withSeconds={false}
+          value={draft ? dayjs(String(draft)).toDate() : null}
+          clearable={editor.clearable}
+          popoverProps={{ withinPortal: true }}
+          onChange={(next) => setDraft(next ? dayjs(next).format('YYYY-MM-DDTHH:mm:ss') : null)}
         />
       );
       break;
@@ -224,7 +239,7 @@ export function EditableValue({ value, display, editor, onSave, disabled }: Prop
         <Loader size={14} />
       ) : (
         (editor.type === 'text' || editor.type === 'textarea' || editor.type === 'number' ||
-          editor.type === 'multiselect') && (
+          editor.type === 'multiselect' || editor.type === 'datetime') && (
           <>
             <Tooltip label="Зберегти (Enter)">
               <ActionIcon
@@ -261,6 +276,10 @@ function isSame(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
   }
-  const norm = (v: unknown) => (v === '' || v === undefined ? null : v);
+  const norm = (v: unknown) => {
+    if (v === '' || v === undefined) return null;
+    if (typeof v === 'string' && /^d{4}-d{2}-d{2}Td{2}:d{2}/.test(v)) return v.slice(0, 16);
+    return v;
+  };
   return String(norm(a)) === String(norm(b));
 }
