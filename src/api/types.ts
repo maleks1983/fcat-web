@@ -317,7 +317,6 @@ export interface BoardHistory {
   firmwarePath: string | null;
   firmwareChecksumSha256: string | null;
   mcuName: string | null;
-  flashResult: string | null;
   stationName: string | null;
   flashedAt: string | null;
   orderRequestId: number | null;
@@ -396,7 +395,6 @@ export interface AdminRegistration {
   mcuName: string;
   firmwareName: string;
   registrationType: string;
-  result: string;
   stationName: string;
   flasherId: number | null;
   worker: string | null;
@@ -440,7 +438,6 @@ export interface AdminRework {
   serialNumber: string;
   firmwareName: string;
   mcuName: string;
-  result: string;
   stationName: string;
   flasherId: number | null;
   worker: string | null;

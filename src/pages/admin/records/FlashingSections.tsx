@@ -17,12 +17,6 @@ const mcu = (value: string | null | undefined) => {
   );
 };
 
-const RESULT_OPTIONS = [
-  { value: 'OK', label: 'OK' },
-  { value: 'FAIL', label: 'FAIL' },
-  { value: 'ERROR', label: 'ERROR' },
-];
-
 const mono = (value: string | number | null | undefined) =>
   value === null || value === undefined || value === '' ? (
     <Text span c="dimmed" size="sm">
@@ -33,12 +27,6 @@ const mono = (value: string | number | null | undefined) =>
       {value}
     </Text>
   );
-
-const result = (value: string) => (
-  <Badge variant="light" color={value?.toUpperCase().includes('OK') ? 'teal' : 'red'} tt="none">
-    {value || '—'}
-  </Badge>
-);
 
 const dimmed = (value: string | null | undefined) =>
   value ? (
@@ -83,12 +71,6 @@ export function RegistrationsSection() {
     { key: 'firmwareName', label: 'Прошивка', render: (row) => dimmed(row.firmwareName), editor: { type: 'text' } },
     { key: 'mcuName', label: 'MCU', value: (row) => mcuType(row.mcuName), render: (row) => mcu(row.mcuName), editor: { type: 'select', options: MCU_OPTIONS }, hideOnMobile: true },
     { key: 'mcuId', label: 'MCU ID', render: (row) => mono(row.mcuId), editor: { type: 'text' }, hideOnMobile: true, hidden: true },
-    {
-      key: 'result',
-      label: 'Результат',
-      render: (row) => result(row.result),
-      editor: { type: 'select', options: RESULT_OPTIONS },
-    },
     {
       key: 'registrationType',
       label: 'Тип',
@@ -212,12 +194,6 @@ export function ReworksSection() {
     { key: 'serialNumber', label: 'Серійний номер', render: (row) => mono(row.serialNumber), editor: { type: 'text' } },
     { key: 'firmwareName', label: 'Прошивка', render: (row) => dimmed(row.firmwareName), editor: { type: 'text' } },
     { key: 'mcuName', label: 'MCU', value: (row) => mcuType(row.mcuName), render: (row) => mcu(row.mcuName), editor: { type: 'select', options: MCU_OPTIONS }, hideOnMobile: true },
-    {
-      key: 'result',
-      label: 'Результат',
-      render: (row) => result(row.result),
-      editor: { type: 'select', options: RESULT_OPTIONS },
-    },
     { key: 'stationName', label: 'Станція', render: (row) => dimmed(row.stationName), editor: { type: 'text' } },
     worker(workers),
     {

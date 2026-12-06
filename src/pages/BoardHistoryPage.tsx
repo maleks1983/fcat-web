@@ -168,11 +168,6 @@ export default function BoardHistoryPage() {
   );
 }
 
-const isOk = (result: string | null | undefined) => {
-  const value = String(result ?? '').toUpperCase();
-  return value.includes('OK') || value === 'SUCCESS';
-};
-
 function BoardCard({ board, onOpenOrder }: { board: BoardHistory; onOpenOrder: (ttn: string) => void }) {
   return (
     <Card withBorder padding="lg" radius="lg" h="100%">
@@ -188,8 +183,8 @@ function BoardCard({ board, onOpenOrder }: { board: BoardHistory; onOpenOrder: (
             {board.productName ?? 'Продукт не вказано'}
           </Text>
         </Stack>
-        <Badge size="lg" color={isOk(board.flashResult) ? 'teal' : 'red'} variant="light" tt="none">
-          {board.flashResult ?? board.registrationType ?? '—'}
+        <Badge size="lg" color={board.registrationType === 'REWORK' ? 'orange' : 'teal'} variant="light" tt="none">
+          {board.registrationType === 'REWORK' ? 'Переробка' : 'Нова'}
         </Badge>
       </Group>
 
@@ -439,15 +434,6 @@ function BoardsTable({ boards, onOpen }: { boards: BoardHistory[]; onOpen: (seri
     { key: 'mcuName', label: 'MCU', hideOnMobile: true, value: (board) => mcuType(board.mcuName) ?? board.mcuName },
     { key: 'stationName', label: 'Станція', hideOnMobile: true },
     { key: 'flashedAt', label: 'Прошито', render: (board) => formatDateTime(board.flashedAt) },
-    {
-      key: 'flashResult',
-      label: 'Результат',
-      render: (board) => (
-        <Badge variant="light" color={isOk(board.flashResult) ? 'teal' : 'red'} tt="none">
-          {board.flashResult ?? '—'}
-        </Badge>
-      ),
-    },
   ];
   return (
     <DataTable
