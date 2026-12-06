@@ -15,6 +15,7 @@ import {
   Text,
   Textarea,
   TextInput,
+  Tooltip,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
@@ -74,16 +75,50 @@ export default function OrdersPage() {
   );
   const remove = useDelete(ordersApi.remove, { invalidate: [keys.orders], what: 'замовлення' });
 
+  // Five columns: what was ordered, who ordered it, where it is, when it moved, how it went back.
+  // Status and the outgoing waybill change most often, so they are edited in place; the rest in the form.
   const columns: Column<Order>[] = [
     {
       key: 'trackingNumberIn',
-      label: 'ТТН вхідна',
-      hideOnMobile: true, // it is the card title
+      label: 'Замовлення',
+      hideOnMobile: true, // the waybill is the card title, the product has its own row there
+      wrap: true,
       render: (o) => (
-        <Text size="sm" fw={600} ff="monospace">
-          {o.trackingNumberIn ?? '—'}
-        </Text>
+        <Stack gap={2} maw={300}>
+          <Text size="sm" fw={600} ff="monospace">
+            №{o.trackingNumberIn ?? o.id}
+          </Text>
+          <OrderWhat order={o} />
+        </Stack>
       ),
+    },
+    {
+      key: 'product',
+      label: 'Продукт',
+      hideOnDesktop: true,
+      wrap: true,
+      value: (o) => `${o.productName ?? ''} ${o.description ?? ''}`,
+      render: (o) => <OrderWhat order={o} />,
+    },
+    {
+      key: 'clientName',
+      label: 'Клієнт',
+      render: (o) =>
+        o.clientName || o.clientPhone ? (
+          <Stack gap={0}>
+            <Text size="sm">{o.clientName || o.clientPhone}</Text>
+            {o.clientName && o.clientPhone && (
+              <Text size="xs" c="dimmed">
+                {o.clientPhone}
+              </Text>
+            )}
+          </Stack>
+        ) : (
+          <Text size="sm" c="dimmed">
+            Не вказано
+          </Text>
+        ),
+      value: (o) => `${o.clientName ?? ''} ${o.clientPhone ?? ''}`,
     },
     {
       key: 'status',
@@ -92,65 +127,25 @@ export default function OrdersPage() {
       render: (o) => <OrderStatusBadge status={o.status} active={o.activeOperationStatus} />,
     },
     {
-      key: 'clientName',
-      label: 'Клієнт',
-      render: (o) => (
-        <Stack gap={0}>
-          <Text size="sm">{o.clientName || '—'}</Text>
-          {o.clientPhone && (
-            <Text size="xs" c="dimmed">
-              {o.clientPhone}
-            </Text>
-          )}
-        </Stack>
-      ),
-      value: (o) => `${o.clientName ?? ''} ${o.clientPhone ?? ''}`,
-    },
-    {
-      key: 'productId',
-      label: 'Продукт',
-      value: (o) => (o.productId ? String(o.productId) : null),
-      render: (o) => o.productName || <Text c="dimmed" span>—</Text>,
-      editor: { type: 'select', options: productOptions, clearable: true },
-    },
-    { key: 'quantity', label: 'К-сть', editor: { type: 'number', min: 1 }, align: 'right', width: 90 },
-    {
       key: 'shipmentDate',
-      label: 'Відправлено нам',
-      editor: { type: 'date' },
-      render: (o) => formatDate(o.shipmentDate),
-      hideOnMobile: true,
-    },
-    {
-      key: 'receivedDate',
-      label: 'Отримано',
-      editor: { type: 'date' },
-      render: (o) => formatDate(o.receivedDate),
-    },
-    {
-      key: 'returnShipmentDate',
-      label: 'Відправлено клієнту',
-      editor: { type: 'date' },
-      render: (o) => formatDate(o.returnShipmentDate),
-      hideOnMobile: true,
+      label: 'Шлях',
+      searchable: false,
+      render: (o) => <OrderPath order={o} />,
     },
     {
       key: 'trackingNumberOut',
       label: 'ТТН вихідна',
       editor: { type: 'number', min: 0 },
-      render: (o) => (o.trackingNumberOut ? <Text size="sm" ff="monospace">{o.trackingNumberOut}</Text> : '—'),
-    },
-    {
-      key: 'description',
-      wrap: true,
-      label: 'Опис',
-      editor: { type: 'textarea' },
-      render: (o) => (
-        <Text size="sm" lineClamp={2} maw={260}>
-          {o.description || '—'}
-        </Text>
-      ),
-      hideOnMobile: true,
+      render: (o) =>
+        o.trackingNumberOut ? (
+          <Text size="sm" ff="monospace">
+            {o.trackingNumberOut}
+          </Text>
+        ) : (
+          <Text size="sm" c="dimmed">
+            —
+          </Text>
+        ),
     },
   ];
 
@@ -217,6 +212,65 @@ export default function OrdersPage() {
         <OrderEditForm order={editing} products={productOptions} onClose={() => setEditing(null)} />
       )}
     </>
+  );
+}
+
+/** Product × quantity, and the note under it. */
+function OrderWhat({ order }: { order: Order }) {
+  return (
+    <>
+      <Text size="sm">
+        {order.productName ?? (
+          <Text span c="dimmed">
+            Продукт не вказано
+          </Text>
+        )}
+        {order.quantity != null && (
+          <Text span c="dimmed">
+            {' '}
+            × {order.quantity}
+          </Text>
+        )}
+      </Text>
+      {order.description && (
+        <Text size="xs" c="dimmed" lineClamp={1} title={order.description}>
+          {order.description}
+        </Text>
+      )}
+    </>
+  );
+}
+
+const PATH_STEPS = [
+  { key: 'shipmentDate', label: 'Відправлено нам' },
+  { key: 'receivedDate', label: 'Отримано' },
+  { key: 'returnShipmentDate', label: 'Відправлено клієнту' },
+] as const;
+
+/** The three dates on one line: sent to us → received → sent back. The year shows only when it is not this one. */
+function OrderPath({ order }: { order: Order }) {
+  const thisYear = dayjs().year();
+  return (
+    <Group gap={6} wrap="nowrap">
+      {PATH_STEPS.map((step, index) => {
+        const value = order[step.key];
+        const date = value ? dayjs(value) : null;
+        return (
+          <Group key={step.key} gap={6} wrap="nowrap">
+            {index > 0 && (
+              <Text size="xs" c="dimmed">
+                →
+              </Text>
+            )}
+            <Tooltip label={`${step.label}: ${date ? formatDate(value) : 'ще ні'}`} withArrow>
+              <Text size="sm" c={date ? undefined : 'dimmed'} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {date ? date.format(date.year() === thisYear ? 'DD.MM' : 'DD.MM.YY') : '—'}
+              </Text>
+            </Tooltip>
+          </Group>
+        );
+      })}
+    </Group>
   );
 }
 
