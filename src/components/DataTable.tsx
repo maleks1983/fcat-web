@@ -295,7 +295,6 @@ export function DataTable<T>({
       {header}
       <ScrollArea type="auto" offsetScrollbars className={classes.scroll}>
         <Table
-          striped
           highlightOnHover
           verticalSpacing="xs"
           stickyHeader
