@@ -17,16 +17,11 @@
   font-weight: 500;
 }
 
-/* Page content: one centred column of a readable width on wide screens. */
+/* Page content: every page uses the width of a wide screen, centred beyond 1880px. */
 .content {
   width: 100%;
-  max-width: 1320px;
+  max-width: 1880px;
   margin-inline: auto;
-
-  /* Pages that are mostly wide tables use the whole screen. */
-  &[data-wide] {
-    max-width: 1880px;
-  }
 }
 
 .bottomBar {
