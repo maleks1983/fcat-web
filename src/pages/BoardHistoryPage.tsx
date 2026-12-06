@@ -311,8 +311,6 @@ function BoxCard({ serial, onOpen }: { serial: string; onOpen: (serial: string) 
   }
 
   const serials = box.serialNumbers ?? [];
-  const first = box.firstSerial || serials[0];
-  const last = box.lastSerial || serials[serials.length - 1];
 
   return (
     <Card withBorder radius="lg" padding="lg" h="100%">
@@ -328,11 +326,11 @@ function BoxCard({ serial, onOpen }: { serial: string; onOpen: (serial: string) 
         </Badge>
       </Group>
       <SimpleGrid cols={2} spacing="sm" mb="md">
-        <Info label="Діапазон" value={first && last && first !== last ? `${first} — ${last}` : first} mono />
+        <Info label="Діапазон" value={box.serialNumbersText} mono />
         <Info label="Прошивка" value={box.firmwareName} />
         <Info label="Хто прошивав" value={box.performedBy} />
         <Info label="Час" value={formatDateTime(box.createdAt)} />
-        {box.stationName && <Info label="Станція" value={box.stationName} />}
+        {box.datePlanId && <Info label="Завдання" value={`№${box.datePlanId}`} />}
       </SimpleGrid>
       {serials.length > 1 && (
         <ScrollArea.Autosize mah={180} type="auto" offsetScrollbars>

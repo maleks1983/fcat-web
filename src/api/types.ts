@@ -371,11 +371,11 @@ export interface BoxReport {
   boxNumber: number;
   quantity: number | null;
   firmwareName: string | null;
-  firstSerial: string | null;
-  lastSerial: string | null;
+  /** The box's serials as ranges: "D0000001-D0000050, D0000099". */
+  serialNumbersText: string | null;
+  datePlanId: number | null;
   createdAt: string | null;
   performedBy: string | null;
-  stationName: string | null;
   serialNumbers: string[] | null;
 }
 
@@ -398,7 +398,6 @@ export interface AdminRegistration {
   stationName: string;
   flasherId: number | null;
   worker: string | null;
-  datePlanId: number | null;
   orderRequestId: number | null;
   trackingNumberIn: number | null;
 }
@@ -409,10 +408,8 @@ export interface AdminBoxReport {
   boxNumber: number;
   quantity: number;
   firmwareName: string;
-  firstSerial: string;
-  lastSerial: string;
   serialNumbersText: string;
-  stationName: string;
+  datePlanId: number | null;
   flasherId: number | null;
   worker: string | null;
 }

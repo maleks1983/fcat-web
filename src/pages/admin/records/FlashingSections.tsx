@@ -87,24 +87,23 @@ export function RegistrationsSection() {
     { key: 'stationName', label: 'Станція', render: (row) => dimmed(row.stationName), editor: { type: 'text' } },
     worker(workers),
     {
-      key: 'datePlanId',
-      label: 'Завдання',
+      key: 'orderRequestId',
+      label: 'Замовлення',
       render: (row) =>
-        row.datePlanId ? (
-          <Text size="sm">
-            №{row.datePlanId}
+        row.orderRequestId ? (
+          <Anchor component={Link} to={`/orders?open=${row.orderRequestId}`} size="sm">
+            №{row.orderRequestId}
             {row.trackingNumberIn && (
               <Text span c="dimmed" size="xs">
                 {' '}
                 · ТТН {row.trackingNumberIn}
               </Text>
             )}
-          </Text>
+          </Anchor>
         ) : (
           dimmed(null)
         ),
-      value: (row) => row.datePlanId,
-      editor: { type: 'number', min: 1 },
+      value: (row) => row.orderRequestId,
       hideOnMobile: true,
     },
   ];
@@ -134,23 +133,27 @@ export function BoxReportsSection() {
       editor: { type: 'number', min: 1 },
     },
     { key: 'quantity', label: 'Плат', editor: { type: 'number', min: 1 }, align: 'right' },
-    { key: 'firstSerial', label: 'Перший', render: (row) => mono(row.firstSerial), editor: { type: 'text' } },
-    { key: 'lastSerial', label: 'Останній', render: (row) => mono(row.lastSerial), editor: { type: 'text' } },
     {
       key: 'serialNumbersText',
-      label: 'Список номерів',
+      label: 'Діапазон',
       wrap: true,
-      hidden: true,
       render: (row) => (
-        <Text size="xs" ff="monospace" lineClamp={2} maw={260} c={row.serialNumbersText ? undefined : 'dimmed'}>
+        <Text size="sm" ff="monospace" lineClamp={2} maw={320} c={row.serialNumbersText ? undefined : 'dimmed'}>
           {row.serialNumbersText || '—'}
         </Text>
       ),
+      // Ranges and single numbers: "D0000001-D0000050, D0000099"; the count follows.
       editor: { type: 'textarea' },
-      hideOnMobile: true,
     },
     { key: 'firmwareName', label: 'Прошивка', render: (row) => dimmed(row.firmwareName), editor: { type: 'text' } },
-    { key: 'stationName', label: 'Станція', render: (row) => dimmed(row.stationName), editor: { type: 'text' }, hideOnMobile: true },
+    {
+      key: 'datePlanId',
+      label: 'Завдання',
+      render: (row) => (row.datePlanId ? `№${row.datePlanId}` : dimmed(null)),
+      value: (row) => row.datePlanId,
+      editor: { type: 'number', min: 1 },
+      hideOnMobile: true,
+    },
     worker(workers),
   ];
   return (
@@ -159,7 +162,7 @@ export function BoxReportsSection() {
       what="коробку"
       columns={columns}
       label={(row) => `Коробка №${row.boxNumber}`}
-      searchPlaceholder="Номер коробки, серійний номер, прошивка"
+      searchPlaceholder="Номер коробки, серійний номер, прошивка, завдання"
     />
   );
 }

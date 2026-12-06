@@ -54,7 +54,7 @@ export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
         path: 'box-reports',
         label: 'Коробки',
         icon: <IconBox size={20} />,
-        hint: 'Звіти коробок: номер, діапазон плат, кількість, прошивка',
+        hint: 'Звіти коробок: номер, діапазон плат, кількість, прошивка, завдання',
       },
       { path: 'replacements', label: 'Заміни плат', icon: <IconReplace size={20} />, hint: 'Яку плату на яку замінили' },
       {
