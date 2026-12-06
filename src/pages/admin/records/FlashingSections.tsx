@@ -3,7 +3,19 @@ import { Link } from 'react-router';
 import type { AdminBoxReport, AdminRegistration, AdminReplacement, AdminRework } from '../../../api/types';
 import type { Column } from '../../../components/DataTable';
 import { formatDateTime } from '../../../lib/format';
+import { MCU_OPTIONS, mcuType } from '../../../lib/labels';
 import { RecordsSection, useFlasherOptions } from './RecordsSection';
+
+/** C011 or G030; the text the station wrote, when it is something else, stays visible on hover. */
+const mcu = (value: string | null | undefined) => {
+  const type = mcuType(value);
+  if (!type) return dimmed(value || null);
+  return (
+    <Badge variant="light" color={type === 'C011' ? 'grape' : 'indigo'} tt="none" title={value ?? undefined}>
+      {type}
+    </Badge>
+  );
+};
 
 const RESULT_OPTIONS = [
   { value: 'OK', label: 'OK' },
@@ -69,7 +81,7 @@ export function RegistrationsSection() {
       editor: { type: 'text' },
     },
     { key: 'firmwareName', label: 'Прошивка', render: (row) => dimmed(row.firmwareName), editor: { type: 'text' } },
-    { key: 'mcuName', label: 'MCU', render: (row) => dimmed(row.mcuName), editor: { type: 'text' }, hideOnMobile: true },
+    { key: 'mcuName', label: 'MCU', value: (row) => mcuType(row.mcuName), render: (row) => mcu(row.mcuName), editor: { type: 'select', options: MCU_OPTIONS }, hideOnMobile: true },
     { key: 'mcuId', label: 'MCU ID', render: (row) => mono(row.mcuId), editor: { type: 'text' }, hideOnMobile: true, hidden: true },
     {
       key: 'result',
@@ -199,7 +211,7 @@ export function ReworksSection() {
     createdAt(),
     { key: 'serialNumber', label: 'Серійний номер', render: (row) => mono(row.serialNumber), editor: { type: 'text' } },
     { key: 'firmwareName', label: 'Прошивка', render: (row) => dimmed(row.firmwareName), editor: { type: 'text' } },
-    { key: 'mcuName', label: 'MCU', render: (row) => dimmed(row.mcuName), editor: { type: 'text' }, hideOnMobile: true },
+    { key: 'mcuName', label: 'MCU', value: (row) => mcuType(row.mcuName), render: (row) => mcu(row.mcuName), editor: { type: 'select', options: MCU_OPTIONS }, hideOnMobile: true },
     {
       key: 'result',
       label: 'Результат',

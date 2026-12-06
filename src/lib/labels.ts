@@ -88,3 +88,16 @@ export function orderStatusLabel(status: string | null | undefined, active?: str
   if (!status) return '—';
   return ORDER_STATUS_LABELS[status as OrderStatus] ?? status;
 }
+
+/**
+ * The stations write the microcontroller as free text ("STM32G0", "STM32G03x/STM32G04x"…), but a
+ * board has one of two: C011 or G030. Null when the text names neither.
+ */
+export function mcuType(value: string | null | undefined): McuType | null {
+  const text = String(value ?? '').toUpperCase();
+  if (text.includes('C0')) return 'C011';
+  if (text.includes('G0')) return 'G030';
+  return null;
+}
+
+export const MCU_OPTIONS = (Object.keys(MCU_LABELS) as McuType[]).map((value) => ({ value, label: value }));

@@ -34,7 +34,7 @@ import type { Column } from '../components/DataTable';
 import { OrderStatusBadge, PageHeader } from '../components/common';
 import { EmptyState } from '../components/Section';
 import { formatDate, formatDateTime } from '../lib/format';
-import { workLabel } from '../lib/labels';
+import { mcuType, workLabel } from '../lib/labels';
 
 type Mode = 'serial' | 'tracking';
 type Search = { mode: Mode; value: string };
@@ -195,7 +195,7 @@ function BoardCard({ board, onOpenOrder }: { board: BoardHistory; onOpenOrder: (
 
       <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm" mb="md">
         <Info label="Прошивка" value={board.firmwareName} />
-        <Info label="Мікроконтролер" value={board.mcuName} />
+        <Info label="Мікроконтролер" value={mcuType(board.mcuName) ?? board.mcuName} />
         <Info label="Станція" value={board.stationName} />
         <Info label="Прошито" value={formatDateTime(board.flashedAt)} />
         <Info label="Коробка" value={board.boxId} />
@@ -436,7 +436,7 @@ function BoardsTable({ boards, onOpen }: { boards: BoardHistory[]; onOpen: (seri
       ),
     },
     { key: 'firmwareName', label: 'Прошивка', value: (board) => board.firmwareName ?? board.firmwarePath },
-    { key: 'mcuName', label: 'MCU', hideOnMobile: true },
+    { key: 'mcuName', label: 'MCU', hideOnMobile: true, value: (board) => mcuType(board.mcuName) ?? board.mcuName },
     { key: 'stationName', label: 'Станція', hideOnMobile: true },
     { key: 'flashedAt', label: 'Прошито', render: (board) => formatDateTime(board.flashedAt) },
     {
