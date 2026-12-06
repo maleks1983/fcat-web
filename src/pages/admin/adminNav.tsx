@@ -1,0 +1,101 @@
+import type { ReactNode } from 'react';
+import {
+  IconAddressBook,
+  IconBox,
+  IconCalendarEvent,
+  IconChartBar,
+  IconClockHour4,
+  IconCpu,
+  IconCpu2,
+  IconListCheck,
+  IconPackages,
+  IconRecycle,
+  IconReplace,
+  IconUsers,
+} from '@tabler/icons-react';
+
+export interface AdminNavItem {
+  path: string;
+  label: string;
+  icon: ReactNode;
+  /** One line under the title: what the section is for. */
+  hint: string;
+}
+
+/** Sections of the admin panel, by area. The left panel shows them while the admin panel is open. */
+export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
+  {
+    label: 'Виробництво',
+    sections: [
+      {
+        path: 'plans',
+        label: 'Завдання',
+        icon: <IconCalendarEvent size={20} />,
+        hint: 'План, стан, виконавець і час кожного завдання. Зміна тут лише виправляє запис.',
+      },
+      {
+        path: 'shifts',
+        label: 'Робочі зміни',
+        icon: <IconClockHour4 size={20} />,
+        hint: 'Початок, кінець і виконані операції кожної зміни',
+      },
+    ],
+  },
+  {
+    label: 'Прошивка',
+    sections: [
+      {
+        path: 'registrations',
+        label: 'Прошиті плати',
+        icon: <IconCpu2 size={20} />,
+        hint: 'Кожна плата, яку записали станції: номер, прошивка, результат, хто й коли',
+      },
+      {
+        path: 'box-reports',
+        label: 'Коробки',
+        icon: <IconBox size={20} />,
+        hint: 'Звіти коробок: номер, діапазон плат, кількість, прошивка',
+      },
+      { path: 'replacements', label: 'Заміни плат', icon: <IconReplace size={20} />, hint: 'Яку плату на яку замінили' },
+      {
+        path: 'reworks',
+        label: 'Переробки',
+        icon: <IconRecycle size={20} />,
+        hint: 'Плати клієнтів, перепрошиті під час переробки',
+      },
+    ],
+  },
+  {
+    label: 'Довідники',
+    sections: [
+      {
+        path: 'clients',
+        label: 'Клієнти',
+        icon: <IconAddressBook size={20} />,
+        hint: 'Імена й телефони клієнтів; клієнта без замовлень можна видалити',
+      },
+      {
+        path: 'products',
+        label: 'Продукти',
+        icon: <IconPackages size={20} />,
+        hint: 'Продукти, їхні прошивки, файли комплекту й операції',
+      },
+      { path: 'operations', label: 'Операції', icon: <IconListCheck size={20} />, hint: 'Операції та нормативи часу' },
+      { path: 'firmware', label: 'Прошивки', icon: <IconCpu size={20} />, hint: 'Файли прошивок і їхні налаштування' },
+    ],
+  },
+  {
+    label: 'Люди й звіти',
+    sections: [
+      {
+        path: 'users',
+        label: 'Користувачі',
+        icon: <IconUsers size={20} />,
+        hint: 'Облікові записи, ролі, номери прошивальників',
+      },
+      { path: 'reports', label: 'Звіти', icon: <IconChartBar size={20} />, hint: 'Підсумки за місяць і вивантаження' },
+    ],
+  },
+];
+
+export const ADMIN_SECTIONS = ADMIN_GROUPS.flatMap((group) => group.sections);
