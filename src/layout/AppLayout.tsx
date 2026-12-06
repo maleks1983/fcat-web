@@ -44,6 +44,7 @@ function initials(name: string): string {
 }
 
 /** Pages of wide tables: they get the whole width of the screen. */
+/** Pages that use the whole width of a wide screen; the home page ("/") too. */
 const WIDE_PAGES = ["/admin", "/orders", "/work-log", "/board-history"];
 
 function isActive(path: string, pathname: string): boolean {
@@ -230,7 +231,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <div
           className={classes.content}
           data-wide={
-            WIDE_PAGES.some((path) => pathname.startsWith(path)) || undefined
+            pathname === "/" || WIDE_PAGES.some((path) => pathname.startsWith(path)) || undefined
           }
         >
           {children}
