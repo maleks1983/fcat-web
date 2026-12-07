@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ActionIcon,
@@ -32,6 +32,7 @@ import { formatTimer } from '../../lib/format';
 import { MCU_LABELS, WORK_MODE_LABELS, toOptions } from '../../lib/labels';
 import { useAction, useDelete } from '../../lib/mutations';
 import { notifyError } from '../../lib/notify';
+import { boardFirmwareProfile, buildFcat2FirmwareName } from '../../lib/firmwareProfiles';
 
 const MCU_OPTIONS = toOptions(MCU_LABELS);
 const MODE_OPTIONS = toOptions(WORK_MODE_LABELS);
@@ -170,6 +171,15 @@ interface FormValues {
   inertialActivationSensitivityG: number | '';
   disarmResetsSelfInitiation: boolean;
   signalLostResetsSelfInitiation: boolean;
+  extendedModeOnly: boolean;
+  accelerometerEnabled: boolean;
+  noSelfInitiation: boolean;
+  useExternalSwitch: boolean;
+  impactActivationThresholdMilliG: number | '';
+  activatorSelfInitiationTimerSeconds: number | '';
+  activationDelaySeconds: number | '';
+  preArmMinDurationSeconds: number | '';
+  signalLastSeenTimeoutEnabled: boolean;
   boardTypeId: string | null;
 }
 
@@ -200,34 +210,77 @@ export function FirmwareForm({ firmware, onClose }: { firmware: Firmware | null;
       inertialActivationSensitivityG: firmware?.inertialActivationSensitivityG ?? '',
       disarmResetsSelfInitiation: firmware ? Boolean(firmware.disarmResetsSelfInitiation) : true,
       signalLostResetsSelfInitiation: Boolean(firmware?.signalLostResetsSelfInitiation),
+      extendedModeOnly: Boolean(firmware?.extendedModeOnly),
+      accelerometerEnabled: Boolean(firmware?.accelerometerEnabled),
+      noSelfInitiation: Boolean(firmware?.noSelfInitiation),
+      useExternalSwitch: Boolean(firmware?.useExternalSwitch),
+      impactActivationThresholdMilliG: firmware?.impactActivationThresholdMilliG ?? '',
+      activatorSelfInitiationTimerSeconds: firmware?.activatorSelfInitiationTimerSeconds ?? '',
+      activationDelaySeconds: firmware?.activationDelaySeconds ?? '',
+      preArmMinDurationSeconds: firmware?.preArmMinDurationSeconds ?? '',
+      signalLastSeenTimeoutEnabled: Boolean(firmware?.signalLastSeenTimeoutEnabled),
       boardTypeId: firmware?.boardTypeId ? String(firmware.boardTypeId) : null,
     },
     validate: {
       file: (value) => (!firmware && !value ? 'Оберіть файл прошивки' : null),
+      boardTypeId: (value) => (!value ? 'Оберіть тип плати' : null),
     },
   });
 
   const values = form.values;
+  const selectedBoardType = useMemo(
+    () => (boardTypes.data ?? []).find((type) => String(type.id) === values.boardTypeId),
+    [boardTypes.data, values.boardTypeId],
+  );
+  const isFcat2 = boardFirmwareProfile(selectedBoardType) === 'FCAT2';
+  const generatedFcat2Name = buildFcat2FirmwareName(values);
   const combat = values.combatModeActivationTimeSeconds !== '';
   const inertial = values.inertialActivationEnabled;
 
   const submit = form.onSubmit(async (v) => {
+    if (isFcat2) {
+      const required: Array<[keyof FormValues, number | '']> = [
+        ['impactActivationThresholdMilliG', v.impactActivationThresholdMilliG],
+        ['powerButtonHoldTimeSeconds', v.powerButtonHoldTimeSeconds],
+        ['safetyTimerSeconds', v.safetyTimerSeconds],
+        ['activatorSelfInitiationTimerSeconds', v.activatorSelfInitiationTimerSeconds],
+        ['activationDelaySeconds', v.activationDelaySeconds],
+        ['preArmMinDurationSeconds', v.preArmMinDurationSeconds],
+      ];
+      let invalid = false;
+      for (const [field, value] of required) {
+        if (value === '') {
+          form.setFieldError(field, 'Вкажіть значення');
+          invalid = true;
+        }
+      }
+      if (invalid) return;
+    }
     try {
       await save.run({
         file: v.file,
-        name: v.name.trim(),
+        name: isFcat2 ? buildFcat2FirmwareName(v) : v.name.trim(),
         description: v.description || null,
-        mcuType: v.mcuType,
-        workMode: v.workMode,
+        mcuType: isFcat2 ? 'C011' : v.mcuType,
+        workMode: isFcat2 ? null : v.workMode,
         safetyTimerSeconds: num(v.safetyTimerSeconds),
-        combatModeActivationTimeSeconds: num(v.combatModeActivationTimeSeconds),
+        combatModeActivationTimeSeconds: isFcat2 ? null : num(v.combatModeActivationTimeSeconds),
         powerButtonHoldTimeSeconds: num(v.powerButtonHoldTimeSeconds),
-        selfDestructionTimeSeconds: num(v.selfDestructionTimeSeconds),
-        inertialActivationEnabled: v.inertialActivationEnabled,
-        highPassFilterEnabled: v.inertialActivationEnabled && v.highPassFilterEnabled,
-        inertialActivationSensitivityG: v.inertialActivationEnabled ? num(v.inertialActivationSensitivityG) : null,
-        disarmResetsSelfInitiation: combat && v.disarmResetsSelfInitiation,
-        signalLostResetsSelfInitiation: combat && v.signalLostResetsSelfInitiation,
+        selfDestructionTimeSeconds: isFcat2 ? null : num(v.selfDestructionTimeSeconds),
+        inertialActivationEnabled: isFcat2 ? false : v.inertialActivationEnabled,
+        highPassFilterEnabled: !isFcat2 && v.inertialActivationEnabled && v.highPassFilterEnabled,
+        inertialActivationSensitivityG: !isFcat2 && v.inertialActivationEnabled ? num(v.inertialActivationSensitivityG) : null,
+        disarmResetsSelfInitiation: isFcat2 ? v.disarmResetsSelfInitiation : combat && v.disarmResetsSelfInitiation,
+        signalLostResetsSelfInitiation: !isFcat2 && combat && v.signalLostResetsSelfInitiation,
+        extendedModeOnly: isFcat2 && v.extendedModeOnly,
+        accelerometerEnabled: isFcat2 && v.accelerometerEnabled,
+        noSelfInitiation: isFcat2 && v.noSelfInitiation,
+        useExternalSwitch: isFcat2 && v.useExternalSwitch,
+        impactActivationThresholdMilliG: isFcat2 ? num(v.impactActivationThresholdMilliG) : null,
+        activatorSelfInitiationTimerSeconds: isFcat2 ? num(v.activatorSelfInitiationTimerSeconds) : null,
+        activationDelaySeconds: isFcat2 ? num(v.activationDelaySeconds) : null,
+        preArmMinDurationSeconds: isFcat2 ? num(v.preArmMinDurationSeconds) : null,
+        signalLastSeenTimeoutEnabled: isFcat2 && v.signalLastSeenTimeoutEnabled,
         boardTypeId: v.boardTypeId ? Number(v.boardTypeId) : null,
       });
       onClose();
@@ -261,64 +314,72 @@ export function FirmwareForm({ firmware, onClose }: { firmware: Firmware | null;
             </Text>
           )}
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <Select label="Тип плати" data={(boardTypes.data ?? []).map((type) => ({ value: String(type.id), label: type.name }))} searchable withAsterisk {...form.getInputProps('boardTypeId')} />
             <TextInput
               label="Назва"
               placeholder="Порожня — з назви файлу"
-              {...form.getInputProps('name')}
+              value={isFcat2 ? generatedFcat2Name : values.name}
+              readOnly={isFcat2}
+              description={isFcat2 ? 'Формується автоматично з параметрів FCAT2.' : undefined}
+              onChange={(event) => form.setFieldValue('name', event.currentTarget.value)}
             />
-            <Select label="Мікроконтролер" data={MCU_OPTIONS} clearable {...form.getInputProps('mcuType')} />
-            <Select label="Тип плати" data={(boardTypes.data ?? []).map((type) => ({ value: String(type.id), label: type.name }))} clearable searchable {...form.getInputProps('boardTypeId')} />
-            <Select label="Режим роботи" data={MODE_OPTIONS} clearable {...form.getInputProps('workMode')} />
+            {isFcat2 ? (
+              <TextInput label="Мікроконтролер" value="STM32C011" readOnly />
+            ) : (
+              <Select label="Мікроконтролер" data={MCU_OPTIONS} clearable {...form.getInputProps('mcuType')} />
+            )}
+            {!isFcat2 && <Select label="Режим роботи" data={MODE_OPTIONS} clearable {...form.getInputProps('workMode')} />}
           </SimpleGrid>
           <Textarea label="Опис" autosize minRows={2} {...form.getInputProps('description')} />
 
-          <Divider label="Таймери" labelPosition="left" />
-          <SimpleGrid cols={{ base: 2, sm: 4 }}>
-            <DurationInput label="Таймер безпеки" {...form.getInputProps('safetyTimerSeconds')} />
-            <DurationInput
-              label="Активація бойового"
-              {...form.getInputProps('combatModeActivationTimeSeconds')}
-            />
-            <DurationInput label="Утримання кнопки" {...form.getInputProps('powerButtonHoldTimeSeconds')} />
-            <DurationInput label="Самоліквідація" {...form.getInputProps('selfDestructionTimeSeconds')} />
-          </SimpleGrid>
-          <Group gap="xl">
-            <Switch
-              label="Роззброєння скидає самоініціацію"
-              disabled={!combat}
-              {...form.getInputProps('disarmResetsSelfInitiation', { type: 'checkbox' })}
-            />
-            <Switch
-              label="Втрата сигналу скидає самоініціацію"
-              disabled={!combat}
-              {...form.getInputProps('signalLostResetsSelfInitiation', { type: 'checkbox' })}
-            />
-          </Group>
-
-          <Divider label="Інерційне спрацювання" labelPosition="left" />
-          <Group gap="xl" align="flex-end">
-            <Switch label="Увімкнено" {...form.getInputProps('inertialActivationEnabled', { type: 'checkbox' })} />
-            <Switch
-              label="Фільтр високих частот"
-              disabled={!inertial}
-              {...form.getInputProps('highPassFilterEnabled', { type: 'checkbox' })}
-            />
-            <NumberInput
-              label="Чутливість, G"
-              min={0}
-              step={0.1}
-              decimalScale={2}
-              w={160}
-              disabled={!inertial}
-              {...form.getInputProps('inertialActivationSensitivityG')}
-            />
-          </Group>
+          {isFcat2 ? (
+            <>
+              <Divider label="Параметри FCAT2" labelPosition="left" />
+              <Group gap="xl">
+                <Switch label="Лише Extended Mode" {...form.getInputProps('extendedModeOnly', { type: 'checkbox' })} />
+                <Switch label="Акселерометр" {...form.getInputProps('accelerometerEnabled', { type: 'checkbox' })} />
+                <Switch label="Без самоініціації" {...form.getInputProps('noSelfInitiation', { type: 'checkbox' })} />
+                <Switch label="Зовнішній перемикач" {...form.getInputProps('useExternalSwitch', { type: 'checkbox' })} />
+                <Switch label="Роззброєння скидає самоініціацію" {...form.getInputProps('disarmResetsSelfInitiation', { type: 'checkbox' })} />
+                <Switch label="Контроль втрати сигналу (5 с)" {...form.getInputProps('signalLastSeenTimeoutEnabled', { type: 'checkbox' })} />
+              </Group>
+              <SimpleGrid cols={{ base: 2, sm: 3 }}>
+                <NumberInput label="Поріг удару, mG" description="6000–16000, крок 500 mG" min={6000} max={16000} step={500} withAsterisk {...form.getInputProps('impactActivationThresholdMilliG')} />
+                <DurationInput label="Утримання кнопки" withAsterisk {...form.getInputProps('powerButtonHoldTimeSeconds')} />
+                <DurationInput label="Таймер безпеки" withAsterisk {...form.getInputProps('safetyTimerSeconds')} />
+                <DurationInput label="Таймер самоініціації" withAsterisk {...form.getInputProps('activatorSelfInitiationTimerSeconds')} />
+                <DurationInput label="Затримка активації" withAsterisk {...form.getInputProps('activationDelaySeconds')} />
+                <DurationInput label="Мінімальний час pre-arm" withAsterisk {...form.getInputProps('preArmMinDurationSeconds')} />
+              </SimpleGrid>
+            </>
+          ) : (
+            <>
+              <Divider label="Таймери" labelPosition="left" />
+              <SimpleGrid cols={{ base: 2, sm: 4 }}>
+                <DurationInput label="Таймер безпеки" {...form.getInputProps('safetyTimerSeconds')} />
+                <DurationInput label="Активація бойового" {...form.getInputProps('combatModeActivationTimeSeconds')} />
+                <DurationInput label="Утримання кнопки" {...form.getInputProps('powerButtonHoldTimeSeconds')} />
+                <DurationInput label="Самоліквідація" {...form.getInputProps('selfDestructionTimeSeconds')} />
+              </SimpleGrid>
+              <Group gap="xl">
+                <Switch label="Роззброєння скидає самоініціацію" disabled={!combat} {...form.getInputProps('disarmResetsSelfInitiation', { type: 'checkbox' })} />
+                <Switch label="Втрата сигналу скидає самоініціацію" disabled={!combat} {...form.getInputProps('signalLostResetsSelfInitiation', { type: 'checkbox' })} />
+              </Group>
+              <Divider label="Інерційне спрацювання" labelPosition="left" />
+              <Group gap="xl" align="flex-end">
+                <Switch label="Увімкнено" {...form.getInputProps('inertialActivationEnabled', { type: 'checkbox' })} />
+                <Switch label="Фільтр високих частот" disabled={!inertial} {...form.getInputProps('highPassFilterEnabled', { type: 'checkbox' })} />
+                <NumberInput label="Чутливість, G" min={0} step={0.1} decimalScale={2} w={160} disabled={!inertial} {...form.getInputProps('inertialActivationSensitivityG')} />
+              </Group>
+            </>
+          )}
 
           <Group justify="flex-end" mt="sm">
             <Button variant="default" onClick={onClose}>
               Скасувати
             </Button>
-            <Button type="submit" loading={save.pending}>
+            {/* Until the board type has loaded, its profile is not known either, and saving would drop the FCAT2 parameters. */}
+            <Button type="submit" loading={save.pending} disabled={Boolean(values.boardTypeId) && !selectedBoardType}>
               Зберегти
             </Button>
           </Group>

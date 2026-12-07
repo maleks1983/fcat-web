@@ -25,6 +25,7 @@ export type OrderStatus =
 
 export type McuType = 'C011' | 'G030';
 export type WorkMode = 'AUTONOMOUS' | 'EXTENDED' | 'BOTH';
+export type FirmwareProfile = 'FCAT' | 'FCAT2';
 
 export interface BoardTypeField { name: string; label: string | null; value: string; }
 /**
@@ -43,6 +44,8 @@ export interface BoardType {
   id: number;
   name: string;
   description: string | null;
+  /** Selects the firmware form, naming rules and tester diagnostics profile. */
+  firmwareProfile: FirmwareProfile | null;
   /** File name template: {type}, {name}, {mcu}, {mode}, {params}. Empty: the usual name. */
   firmwareNameTemplate: string | null;
   fields: BoardTypeField[];
@@ -153,6 +156,16 @@ export interface Firmware {
   inertialActivationSensitivityG: number | null;
   disarmResetsSelfInitiation: boolean | null;
   signalLostResetsSelfInitiation: boolean | null;
+  /** FCAT2-only configuration. Durations are stored in seconds by the API. */
+  extendedModeOnly: boolean | null;
+  accelerometerEnabled: boolean | null;
+  noSelfInitiation: boolean | null;
+  useExternalSwitch: boolean | null;
+  impactActivationThresholdMilliG: number | null;
+  activatorSelfInitiationTimerSeconds: number | null;
+  activationDelaySeconds: number | null;
+  preArmMinDurationSeconds: number | null;
+  signalLastSeenTimeoutEnabled: boolean | null;
   boardTypeId: number | null;
   boardTypeName: string | null;
 }

@@ -104,6 +104,11 @@ function FirmwareCard({ firmware: fw }: { firmware: Firmware }) {
     fw.selfDestructionTimeSeconds !== null && `Самоліквідація ${formatTimer(fw.selfDestructionTimeSeconds)}`,
     fw.inertialActivationEnabled &&
       `Інерційне${fw.inertialActivationSensitivityG ? ` ${fw.inertialActivationSensitivityG} G` : ''}`,
+    fw.impactActivationThresholdMilliG != null &&
+      `Поріг ${fw.impactActivationThresholdMilliG / 1000} G`,
+    fw.activatorSelfInitiationTimerSeconds != null &&
+      `Самоініціація ${formatTimer(fw.activatorSelfInitiationTimerSeconds)}`,
+    fw.signalLastSeenTimeoutEnabled && 'Контроль втрати сигналу 5 с',
   ].filter(Boolean) as string[];
 
   return (

@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Divider, Group, Modal, NumberInput, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Button, Divider, Group, Modal, NumberInput, Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconPlus } from '@tabler/icons-react';
 import { boardTypesApi, keys, operationsApi } from '../../api/endpoints';
-import type { BoardType, BoardTypeField, BoardTypeSave } from '../../api/types';
+import type { BoardType, BoardTypeSave, FirmwareProfile } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
 import { RowActions } from '../../components/common';
 import { useAction, useDelete } from '../../lib/mutations';
+import { boardFirmwareProfile, FIRMWARE_PROFILE_LABELS } from '../../lib/firmwareProfiles';
+
+const PROFILE_OPTIONS = Object.entries(FIRMWARE_PROFILE_LABELS).map(([value, label]) => ({ value, label }));
 
 const toSave = ({ id: _id, ...rest }: BoardType): BoardTypeSave => rest;
 
@@ -19,9 +22,8 @@ export function BoardTypesSection() {
   const remove = useDelete(boardTypesApi.remove, { invalidate: [keys.boardTypes, keys.firmware], what: 'тип плати' });
   const columns: Column<BoardType>[] = [
     { key: 'name', label: 'Назва', editor: { type: 'text' } },
-    { key: 'fields', label: 'Полів парсингу', searchable: false, render: (row) => row.fields.length },
+    { key: 'firmwareProfile', label: 'Профіль', render: (row) => FIRMWARE_PROFILE_LABELS[boardFirmwareProfile(row)] },
     { key: 'norms', label: 'Норми', searchable: false, render: (row) => row.norms.length ? row.norms.map((n) => `${n.operationName ?? n.operationId} ×${n.factor ?? 1}`).join(', ') : '—' },
-    { key: 'firmwareNameTemplate', label: 'Шаблон назви прошивки', editor: { type: 'text' }, render: (row) => row.firmwareNameTemplate || '—' },
     { key: 'description', label: 'Опис', editor: { type: 'textarea' }, render: (row) => row.description || '—' },
   ];
   return <><DataTable rows={query.data} loading={query.isLoading} error={query.error} columns={columns} rowKey={(row) => row.id}
@@ -43,8 +45,7 @@ function BoardTypeForm({ boardType, onClose }: { boardType: BoardType | null; on
     initialValues: {
       name: boardType?.name ?? '',
       description: boardType?.description ?? '',
-      firmwareNameTemplate: boardType?.firmwareNameTemplate ?? '',
-      fieldsText: (boardType?.fields ?? []).map((f) => `${f.name}|${f.label ?? ''}|${f.value}`).join('\n'),
+      firmwareProfile: boardFirmwareProfile(boardType),
       norms: existingNorms,
     },
     validate: { name: (v) => v.trim() ? null : 'Вкажіть назву' },
@@ -53,18 +54,15 @@ function BoardTypeForm({ boardType, onClose }: { boardType: BoardType | null; on
   const norm = (id: number): NormInput => form.values.norms[String(id)] ?? { coefficient: '', standardSeconds: '' };
   const setNorm = (id: number, patch: Partial<NormInput>) => form.setFieldValue('norms', { ...form.values.norms, [String(id)]: { ...norm(id), ...patch } });
   const submit = form.onSubmit(async (v) => {
-    const fields: BoardTypeField[] = v.fieldsText.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => { const [name, label, ...rest] = line.split('|'); return { name: name.trim(), label: label?.trim() || null, value: rest.join('|').trim() }; });
     const norms = Object.entries(v.norms)
       .map(([operationId, n]) => ({ operationId: Number(operationId), coefficient: numberOrNull(n.coefficient), standardSeconds: numberOrNull(n.standardSeconds) }))
       .filter((n) => n.coefficient !== null || n.standardSeconds !== null);
-    try { await save.run({ name: v.name.trim(), description: v.description.trim() || null, firmwareNameTemplate: v.firmwareNameTemplate.trim(), fields, norms }); onClose(); } catch { /* useAction has already shown the error */ }
+    try { await save.run({ name: v.name.trim(), description: v.description.trim() || null, firmwareProfile: v.firmwareProfile as FirmwareProfile, norms }); onClose(); } catch { /* useAction has already shown the error */ }
   });
   return <Modal opened onClose={onClose} title={boardType ? 'Редагування типу плати' : 'Новий тип плати'} size="lg"><form onSubmit={submit}><Stack>
     <TextInput label="Назва" withAsterisk {...form.getInputProps('name')} />
+    <Select label="Профіль прошивки і тестування" description="Визначає поля прошивки, правила назви, доступні MCU та парсер діагностичного звіту." data={PROFILE_OPTIONS} allowDeselect={false} {...form.getInputProps('firmwareProfile')} />
     <Textarea label="Опис" {...form.getInputProps('description')} />
-    <TextInput label="Шаблон назви прошивки" placeholder="{type}_{params}" description="Плейсхолдери: {type} — тип плати, {name} — назва прошивки, {mcu}, {mode}, {params} — параметри (c0_auto_s30s…). Порожньо — звичайна назва." {...form.getInputProps('firmwareNameTemplate')} />
-    <Textarea label="Поля парсингу" description="Один рядок: name|підпис|очікуване значення" minRows={6} autosize {...form.getInputProps('fieldsText')} />
-    <Text size="xs" c="dimmed">Поле value — значення, з яким тестовий парсер порівнює отримані дані.</Text>
     <Divider label="Норми операцій" labelPosition="left" />
     <Text size="xs" c="dimmed">Операції спільні для всіх типів. Тут вказується, у скільки разів довше операція триває на цьому типі (коефіцієнт), або явний час. Порожньо — як у самої операції (коефіцієнт 1).</Text>
     {shownOperations.map((op) => <Group key={op.id} gap="xs" wrap="nowrap" align="flex-end">

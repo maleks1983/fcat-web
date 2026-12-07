@@ -17,6 +17,7 @@ interface Props {
   error?: ReactNode;
   size?: 'xs' | 'sm';
   disabled?: boolean;
+  withAsterisk?: boolean;
   autoFocus?: boolean;
   className?: string;
   onKeyDown?: (event: KeyboardEvent) => void;
@@ -32,6 +33,7 @@ export function DurationInput({
   error,
   size = 'sm',
   disabled,
+  withAsterisk,
   autoFocus,
   className,
   onKeyDown,
@@ -46,7 +48,7 @@ export function DurationInput({
   };
 
   return (
-    <Input.Wrapper id={id} label={label} error={error} size={size}>
+    <Input.Wrapper id={id} label={label} error={error} size={size} withAsterisk={withAsterisk}>
       <Group gap={4} wrap="nowrap" onBlur={leave} onKeyDown={onKeyDown}>
         <NumberInput
           id={id}
