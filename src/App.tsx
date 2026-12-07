@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Center, Loader, Stack, Text, Title } from '@mantine/core';
-import { useAuth, WORKER_ROLES } from './auth/AuthContext';
+import { useAuth, WORKER_ROLES } from './auth/auth';
 import { AppLayout } from './layout/AppLayout';
 import { LoginPage } from './pages/LoginPage';
 import type { UserRole } from './api/types';

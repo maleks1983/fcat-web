@@ -12,7 +12,7 @@ import {
   IconSettings,
 } from '@tabler/icons-react';
 import type { UserRole } from './api/types';
-import { WORKER_ROLES } from './auth/AuthContext';
+import { WORKER_ROLES } from './auth/auth';
 
 export interface NavItem {
   path: string;

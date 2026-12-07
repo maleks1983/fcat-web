@@ -18,7 +18,7 @@ import {
 import { IconCopy, IconDownload, IconPlus, IconSearch } from '@tabler/icons-react';
 import { firmwareApi, keys } from '../api/endpoints';
 import type { Firmware } from '../api/types';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/auth';
 import { PageHeader } from '../components/common';
 import { EmptyState } from '../components/Section';
 import { MCU_LABELS, WORK_MODE_LABELS } from '../lib/labels';

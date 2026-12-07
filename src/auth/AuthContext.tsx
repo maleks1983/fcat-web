@@ -1,38 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getToken, onUnauthorized, setToken } from '../api/client';
 import { authApi } from '../api/endpoints';
+import { AuthContext, WORKER_ROLES } from './auth';
+import type { AuthValue, CurrentUser } from './auth';
 import type { UserRole } from '../api/types';
 
-export interface CurrentUser {
-  username: string;
-  fullName: string;
-  roles: UserRole[];
-}
-
-interface AuthValue {
-  user: CurrentUser | null;
-  login: (username: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-  hasRole: (...roles: UserRole[]) => boolean;
-  isAdmin: boolean;
-  /** Opens the administration section; a super admin is also an admin. */
-  isSuperAdmin: boolean;
-  /** Takes tasks and works shifts (any production role; ADMIN alone is not one). */
-  isWorker: boolean;
-}
-
-export const WORKER_ROLES: UserRole[] = [
-  'OPERATOR',
-  'FLASHER',
-  'TESTER',
-  'WAREHOUSE_KEEPER',
-  'CASE_PRINTER',
-];
-
 const USER_KEY = 'fcat.user';
-const AuthContext = createContext<AuthValue | null>(null);
 
 function loadUser(): CurrentUser | null {
   if (!getToken()) return null;
@@ -98,10 +73,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthValue {
-  const value = useContext(AuthContext);
-  if (!value) throw new Error('useAuth outside AuthProvider');
-  return value;
 }

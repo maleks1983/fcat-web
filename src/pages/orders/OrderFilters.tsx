@@ -15,26 +15,10 @@ import {
 import { DatePicker } from '@mantine/dates';
 import { IconCalendar, IconExternalLink } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import type { Order, OrderStatus } from '../../api/types';
+import type { Order } from '../../api/types';
+import { inGroup } from './orderGroups';
+import type { DateField, Group4, Period } from './orderGroups';
 import { novaPoshtaUrl } from '../../lib/novaPoshta';
-
-export const CLOSED: OrderStatus[] = ['COMPLETED', 'CANCELLED', 'DELIVERED'];
-const DONE: OrderStatus[] = ['COMPLETED', 'SHIPPED', 'DELIVERED'];
-
-/** The four groups shown as tiles above the table; a click on a tile shows only that group. */
-export type Group4 = 'working' | 'queue' | 'toShip' | 'month';
-
-export const inGroup: Record<Group4, (order: Order) => boolean> = {
-  working: (o) => Boolean(o.activeOperationStatus),
-  queue: (o) =>
-    !CLOSED.includes(o.status) && o.status !== 'AWAITING_SHIPMENT' && o.status !== 'SHIPPED' && !o.activeOperationStatus,
-  toShip: (o) => o.status === 'AWAITING_SHIPMENT',
-  month: (o) => {
-    if (!DONE.includes(o.status)) return false;
-    const date = o.returnShipmentDate ?? o.startWorkDate;
-    return Boolean(date) && dayjs(date).isSame(dayjs(), 'month');
-  },
-};
 
 const TILES: { key: Group4; label: string; color: string }[] = [
   { key: 'working', label: 'В роботі зараз', color: 'blue' },
@@ -89,20 +73,12 @@ export function OrderTiles({
   );
 }
 
-export type DateField = 'shipmentDate' | 'receivedDate' | 'startWorkDate' | 'returnShipmentDate';
-export type Period = { field: DateField; from: string; to: string };
-
 const FIELDS: { value: DateField; label: string }[] = [
   { value: 'shipmentDate', label: 'Відправлено нам' },
   { value: 'receivedDate', label: 'Отримано' },
   { value: 'startWorkDate', label: 'В роботі' },
   { value: 'returnShipmentDate', label: 'Відправлено клієнту' },
 ];
-
-export const inPeriod = (order: Order, period: Period) => {
-  const value = order[period.field];
-  return Boolean(value) && value! >= period.from && value!.slice(0, 10) <= period.to;
-};
 
 /** "Dates" button: which date of the order, and a range of days. */
 export function PeriodFilter({ value, onChange }: { value: Period | null; onChange: (value: Period | null) => void }) {

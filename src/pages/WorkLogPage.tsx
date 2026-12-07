@@ -32,7 +32,7 @@ import {
 import dayjs from "dayjs";
 import { journalApi, keys, shiftsApi, usersApi } from "../api/endpoints";
 import type { User, WorkShift, WorkerCompletion } from "../api/types";
-import { WORKER_ROLES } from "../auth/AuthContext";
+import { WORKER_ROLES } from "../auth/auth";
 import { DataTable } from "../components/DataTable";
 import type { Column } from "../components/DataTable";
 import { PageHeader, RowActions } from "../components/common";
