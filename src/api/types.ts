@@ -26,8 +26,33 @@ export type McuType = 'C011' | 'G030';
 export type WorkMode = 'AUTONOMOUS' | 'EXTENDED' | 'BOTH';
 
 export interface BoardTypeField { name: string; label: string | null; value: string; }
-export interface BoardType { id: number; name: string; description: string | null; fields: BoardTypeField[]; }
-export type BoardTypeSave = Omit<BoardType, 'id'>;
+/**
+ * Norm of a shared operation for a board type: a coefficient, or an explicit standard time in
+ * seconds. factor is what the work journal applies (coefficient, else time / operation time, else 1).
+ */
+export interface BoardTypeNorm {
+  operationId: number;
+  operationName?: string | null;
+  operationStandardSeconds?: number | null;
+  coefficient: number | null;
+  standardSeconds: number | null;
+  factor?: number | null;
+}
+export interface BoardType {
+  id: number;
+  name: string;
+  description: string | null;
+  /** File name template: {type}, {name}, {mcu}, {mode}, {params}. Empty: the usual name. */
+  firmwareNameTemplate: string | null;
+  fields: BoardTypeField[];
+  norms: BoardTypeNorm[];
+}
+/** firmwareNameTemplate, fields or norms left out (or null) stay as they are; '' / [] clear them. */
+export type BoardTypeSave = Omit<BoardType, 'id' | 'firmwareNameTemplate' | 'fields' | 'norms'> & {
+  firmwareNameTemplate?: string | null;
+  fields?: BoardTypeField[] | null;
+  norms?: Pick<BoardTypeNorm, 'operationId' | 'coefficient' | 'standardSeconds'>[] | null;
+};
 
 export interface LoginResponse {
   id: number | null;
@@ -89,6 +114,8 @@ export interface Product {
   c0FirmwareName: string | null;
   g0FirmwareId: number | null;
   g0FirmwareName: string | null;
+  boardTypeId: number | null;
+  boardTypeName: string | null;
 }
 
 export interface ProductSave {
@@ -104,6 +131,8 @@ export interface ProductSave {
   operationIds: number[];
   c0FirmwareId: number | null;
   g0FirmwareId: number | null;
+  /** null: taken from the C0 (else G0) firmware's board type. */
+  boardTypeId: number | null;
 }
 
 export interface Firmware {
