@@ -18,7 +18,7 @@ import {
 import { useForm } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconPlus } from '@tabler/icons-react';
-import { firmwareApi, keys, operationsApi, productsApi } from '../../api/endpoints';
+import { boardTypesApi, firmwareApi, keys, operationsApi, productsApi } from '../../api/endpoints';
 import type { Firmware, Product, ProductSave } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
@@ -40,6 +40,7 @@ function toSave(product: Product): ProductSave {
     operationIds: product.operations.map((op) => op.id),
     c0FirmwareId: product.c0FirmwareId,
     g0FirmwareId: product.g0FirmwareId,
+    boardTypeId: product.boardTypeId,
   };
 }
 
@@ -56,6 +57,11 @@ const idOrNull = (value: unknown) => (value === null || value === undefined || v
 function useProductOptions() {
   const firmware = useQuery({ queryKey: keys.firmware, queryFn: firmwareApi.list });
   const operations = useQuery({ queryKey: keys.operations, queryFn: () => operationsApi.list() });
+  const boardTypes = useQuery({ queryKey: keys.boardTypes, queryFn: boardTypesApi.list });
+  const boardTypeOptions = useMemo(
+    () => (boardTypes.data ?? []).map((type) => ({ value: String(type.id), label: type.name })),
+    [boardTypes.data],
+  );
 
   const allFirmware = useMemo(() => firmwareOptions(firmware.data), [firmware.data]);
   const c0Firmware = useMemo(() => firmwareOptions(firmware.data, 'C011'), [firmware.data]);
@@ -68,12 +74,12 @@ function useProductOptions() {
     [operations.data],
   );
 
-  return { allFirmware, c0Firmware, g0Firmware, operationOptions };
+  return { allFirmware, c0Firmware, g0Firmware, operationOptions, boardTypeOptions };
 }
 
 export function ProductsSection() {
   const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
-  const { allFirmware, c0Firmware, g0Firmware, operationOptions } = useProductOptions();
+  const { allFirmware, c0Firmware, g0Firmware, operationOptions, boardTypeOptions } = useProductOptions();
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
 
   const update = useAction(
@@ -84,6 +90,13 @@ export function ProductsSection() {
 
   const columns: Column<Product>[] = [
     { key: 'name', label: 'Назва', editor: { type: 'text' } },
+    {
+      key: 'boardTypeId',
+      label: 'Тип плати',
+      value: (p) => (p.boardTypeId ? String(p.boardTypeId) : null),
+      render: (p) => p.boardTypeName || <Text c="dimmed" span>—</Text>,
+      editor: { type: 'select', options: boardTypeOptions, clearable: true },
+    },
     {
       key: 'firmwareId',
       label: 'Прошивка',
@@ -146,7 +159,7 @@ export function ProductsSection() {
   const saveCell = (product: Product, key: string, value: unknown) => {
     const dto = toSave(product);
     if (key === 'operationIds') dto.operationIds = (value as string[]).map(Number);
-    else if (key === 'firmwareId' || key === 'c0FirmwareId' || key === 'g0FirmwareId') {
+    else if (key === 'firmwareId' || key === 'c0FirmwareId' || key === 'g0FirmwareId' || key === 'boardTypeId') {
       dto[key] = idOrNull(value);
     } else (dto as unknown as Record<string, unknown>)[key] = value;
     return update.run({ id: product.id, dto }).then(() => undefined);
@@ -186,6 +199,7 @@ interface FormValues {
   c0FirmwareId: string | null;
   g0FirmwareId: string | null;
   operationIds: string[];
+  boardTypeId: string | null;
   passportIncluded: boolean;
   passportFileUrl: string | null;
   instructionIncluded: boolean;
@@ -195,7 +209,7 @@ interface FormValues {
 }
 
 export function ProductForm({ product, onClose }: { product: Product | null; onClose: () => void }) {
-  const { allFirmware, c0Firmware, g0Firmware, operationOptions } = useProductOptions();
+  const { allFirmware, c0Firmware, g0Firmware, operationOptions, boardTypeOptions } = useProductOptions();
   const isPhone = useMediaQuery('(max-width: 36em)');
   const save = useAction(
     (dto: ProductSave) => (product ? productsApi.update(product.id, dto) : productsApi.create(dto)),
@@ -210,6 +224,7 @@ export function ProductForm({ product, onClose }: { product: Product | null; onC
       c0FirmwareId: product?.c0FirmwareId ? String(product.c0FirmwareId) : null,
       g0FirmwareId: product?.g0FirmwareId ? String(product.g0FirmwareId) : null,
       operationIds: product?.operations.map((op) => String(op.id)) ?? [],
+      boardTypeId: product?.boardTypeId ? String(product.boardTypeId) : null,
       passportIncluded: Boolean(product?.passportIncluded),
       passportFileUrl: product?.passportFileUrl ?? null,
       instructionIncluded: Boolean(product?.instructionIncluded),
@@ -229,6 +244,7 @@ export function ProductForm({ product, onClose }: { product: Product | null; onC
         c0FirmwareId: idOrNull(values.c0FirmwareId),
         g0FirmwareId: idOrNull(values.g0FirmwareId),
         operationIds: values.operationIds.map(Number),
+        boardTypeId: idOrNull(values.boardTypeId),
       });
       onClose();
     } catch {
@@ -248,6 +264,13 @@ export function ProductForm({ product, onClose }: { product: Product | null; onC
         <Stack>
           <TextInput label="Назва" withAsterisk {...form.getInputProps('name')} />
           <Textarea label="Опис" autosize minRows={2} maxRows={8} {...form.getInputProps('description')} />
+          <Select
+            label="Тип плати"
+            description="Від типу залежать норми часу операцій. Порожньо — береться з прошивки."
+            data={boardTypeOptions}
+            clearable
+            {...form.getInputProps('boardTypeId')}
+          />
 
           <Divider label="Прошивки" labelPosition="left" />
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
