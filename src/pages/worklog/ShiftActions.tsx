@@ -111,8 +111,10 @@ function CloseShiftModal({
       ),
     { invalidate: INVALIDATE, success: `Зміну закрито: ${name}` },
   );
+  // The modal mounts when it is opened, so this is the moment of opening.
+  const [openedAt] = useState(() => Date.now());
   const elapsed = shift.startedAt
-    ? Math.max(0, (Date.now() - new Date(shift.startedAt).getTime()) / 1000)
+    ? Math.max(0, (openedAt - new Date(shift.startedAt).getTime()) / 1000)
     : null;
 
   return (
