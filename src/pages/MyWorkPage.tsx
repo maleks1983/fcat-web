@@ -136,7 +136,7 @@ export default function MyWorkPage() {
         )}
         {(completion.data?.length ?? 0) > 0 && (
           <Card withBorder padding={0}>
-            <Table verticalSpacing="xs" horizontalSpacing="md">
+            <Table verticalSpacing="xs" horizontalSpacing="md" className="fit-table">
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Робота</Table.Th>

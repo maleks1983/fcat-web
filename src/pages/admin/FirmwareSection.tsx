@@ -22,11 +22,13 @@ import {
 import { useForm } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconDownload, IconFileUpload, IconPlus } from '@tabler/icons-react';
-import { firmwareApi, keys } from '../../api/endpoints';
+import { boardTypesApi, firmwareApi, keys } from '../../api/endpoints';
 import type { Firmware, FirmwareSave, McuType, WorkMode } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
 import { RowActions } from '../../components/common';
+import { DurationInput } from '../../components/DurationInput';
+import { formatTimer } from '../../lib/format';
 import { MCU_LABELS, WORK_MODE_LABELS, toOptions } from '../../lib/labels';
 import { useAction, useDelete } from '../../lib/mutations';
 import { notifyError } from '../../lib/notify';
@@ -55,6 +57,7 @@ export function FirmwareSection() {
 
   const columns: Column<Firmware>[] = [
     { key: 'name', label: 'Назва', editor: { type: 'text' } },
+    { key: 'boardTypeName', label: 'Тип плати', render: (fw) => fw.boardTypeName || '—', hideOnMobile: true },
     {
       key: 'mcuType',
       label: 'МК',
@@ -74,11 +77,18 @@ export function FirmwareSection() {
       editor: { type: 'select', options: MODE_OPTIONS, clearable: true },
       render: (fw) => (fw.workMode ? WORK_MODE_LABELS[fw.workMode] : '—'),
     },
-    { key: 'safetyTimerSeconds', label: 'Таймер безпеки, с', editor: { type: 'number', min: 0 }, hideOnMobile: true },
+    {
+      key: 'safetyTimerSeconds',
+      label: 'Таймер безпеки',
+      editor: { type: 'duration' },
+      render: (fw) => formatTimer(fw.safetyTimerSeconds),
+      hideOnMobile: true,
+    },
     {
       key: 'selfDestructionTimeSeconds',
-      label: 'Самоліквідація, с',
-      editor: { type: 'number', min: 0 },
+      label: 'Самоліквідація',
+      editor: { type: 'duration' },
+      render: (fw) => formatTimer(fw.selfDestructionTimeSeconds),
       hideOnMobile: true,
     },
     { key: 'inertialActivationEnabled', label: 'Інерційне', editor: { type: 'boolean' } },
@@ -94,7 +104,6 @@ export function FirmwareSection() {
     },
     {
       key: 'description',
-      wrap: true,
       label: 'Опис',
       editor: { type: 'textarea' },
       render: (fw) => (
@@ -161,13 +170,15 @@ interface FormValues {
   inertialActivationSensitivityG: number | '';
   disarmResetsSelfInitiation: boolean;
   signalLostResetsSelfInitiation: boolean;
+  boardTypeId: string | null;
 }
 
 const num = (value: number | '' | null | undefined) =>
   value === '' || value === null || value === undefined ? null : Number(value);
 
-function FirmwareForm({ firmware, onClose }: { firmware: Firmware | null; onClose: () => void }) {
+export function FirmwareForm({ firmware, onClose }: { firmware: Firmware | null; onClose: () => void }) {
   const isPhone = useMediaQuery('(max-width: 36em)');
+  const boardTypes = useQuery({ queryKey: keys.boardTypes, queryFn: boardTypesApi.list });
   const save = useAction(
     (dto: FirmwareSave) => (firmware ? firmwareApi.update(firmware.id, dto) : firmwareApi.create(dto)),
     { invalidate: [keys.firmware, keys.products], success: 'Прошивку збережено' },
@@ -189,6 +200,7 @@ function FirmwareForm({ firmware, onClose }: { firmware: Firmware | null; onClos
       inertialActivationSensitivityG: firmware?.inertialActivationSensitivityG ?? '',
       disarmResetsSelfInitiation: firmware ? Boolean(firmware.disarmResetsSelfInitiation) : true,
       signalLostResetsSelfInitiation: Boolean(firmware?.signalLostResetsSelfInitiation),
+      boardTypeId: firmware?.boardTypeId ? String(firmware.boardTypeId) : null,
     },
     validate: {
       file: (value) => (!firmware && !value ? 'Оберіть файл прошивки' : null),
@@ -216,6 +228,7 @@ function FirmwareForm({ firmware, onClose }: { firmware: Firmware | null; onClos
         inertialActivationSensitivityG: v.inertialActivationEnabled ? num(v.inertialActivationSensitivityG) : null,
         disarmResetsSelfInitiation: combat && v.disarmResetsSelfInitiation,
         signalLostResetsSelfInitiation: combat && v.signalLostResetsSelfInitiation,
+        boardTypeId: v.boardTypeId ? Number(v.boardTypeId) : null,
       });
       onClose();
     } catch {
@@ -254,20 +267,20 @@ function FirmwareForm({ firmware, onClose }: { firmware: Firmware | null; onClos
               {...form.getInputProps('name')}
             />
             <Select label="Мікроконтролер" data={MCU_OPTIONS} clearable {...form.getInputProps('mcuType')} />
+            <Select label="Тип плати" data={(boardTypes.data ?? []).map((type) => ({ value: String(type.id), label: type.name }))} clearable searchable {...form.getInputProps('boardTypeId')} />
             <Select label="Режим роботи" data={MODE_OPTIONS} clearable {...form.getInputProps('workMode')} />
           </SimpleGrid>
           <Textarea label="Опис" autosize minRows={2} {...form.getInputProps('description')} />
 
-          <Divider label="Таймери, секунди" labelPosition="left" />
+          <Divider label="Таймери" labelPosition="left" />
           <SimpleGrid cols={{ base: 2, sm: 4 }}>
-            <NumberInput label="Таймер безпеки" min={0} {...form.getInputProps('safetyTimerSeconds')} />
-            <NumberInput
+            <DurationInput label="Таймер безпеки" {...form.getInputProps('safetyTimerSeconds')} />
+            <DurationInput
               label="Активація бойового"
-              min={0}
               {...form.getInputProps('combatModeActivationTimeSeconds')}
             />
-            <NumberInput label="Утримання кнопки" min={0} {...form.getInputProps('powerButtonHoldTimeSeconds')} />
-            <NumberInput label="Самоліквідація" min={0} {...form.getInputProps('selfDestructionTimeSeconds')} />
+            <DurationInput label="Утримання кнопки" {...form.getInputProps('powerButtonHoldTimeSeconds')} />
+            <DurationInput label="Самоліквідація" {...form.getInputProps('selfDestructionTimeSeconds')} />
           </SimpleGrid>
           <Group gap="xl">
             <Switch

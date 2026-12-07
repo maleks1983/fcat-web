@@ -650,7 +650,7 @@ function Report({
                       </Badge>
                     </Group>
                   </Group>
-                  <Table verticalSpacing={6} horizontalSpacing="md">
+                  <Table verticalSpacing={6} horizontalSpacing="md" className="fit-table">
                     <Table.Thead>
                       <Table.Tr>
                         <Table.Th fw={500} c="dimmed" fz="xs">

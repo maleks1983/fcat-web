@@ -7,6 +7,8 @@ import type {
   BoardReplacement,
   BoxReport,
   AssignmentUser,
+  BoardType,
+  BoardTypeSave,
   BoardHistory,
   BoxBoard,
   DatePlan,
@@ -44,6 +46,7 @@ export const keys = {
   operations: ['operations'] as const,
   products: ['products'] as const,
   firmware: ['firmware'] as const,
+  boardTypes: ['board-types'] as const,
   plans: (scope: string, ...rest: unknown[]) => ['plans', scope, ...rest] as const,
   orders: ['orders'] as const,
   order: (id: number) => ['orders', id] as const,
@@ -111,6 +114,13 @@ export const firmwareApi = {
   remove: (id: number) => api.delete(`/api/firmware/${id}`),
   download: (firmware: Firmware) =>
     downloadFile(`/api/firmware/${firmware.id}/download`, `${firmware.name || 'firmware'}.hex`),
+};
+
+export const boardTypesApi = {
+  list: () => api.get<BoardType[]>('/api/board-types'),
+  create: (dto: BoardTypeSave) => api.post<BoardType>('/api/board-types', dto),
+  update: (id: number, dto: BoardTypeSave) => api.put<BoardType>(`/api/board-types/${id}`, dto),
+  remove: (id: number) => api.delete(`/api/board-types/${id}`),
 };
 
 export const plansApi = {

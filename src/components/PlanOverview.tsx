@@ -127,8 +127,8 @@ export function PlanOverview({ plans }: { plans: DatePlan[] }) {
                     Немає завдань з таким станом
                   </Text>
                 ) : (
-                  <Table.ScrollContainer minWidth={520}>
-                    <Table verticalSpacing={6} highlightOnHover>
+                  <Table.ScrollContainer minWidth={0}>
+                    <Table verticalSpacing={6} highlightOnHover className="fit-table" data-scroll>
                       <Table.Tbody>
                         {rows.map((plan) => (
                           <Table.Tr key={plan.id}>
@@ -142,10 +142,10 @@ export function PlanOverview({ plans }: { plans: DatePlan[] }) {
                                 </Text>
                               )}
                             </Table.Td>
-                            <Table.Td ta="right" fw={700} w={70}>
+                            <Table.Td ta="right" fw={700}>
                               {plan.actualQuantity ?? plan.quantity}
                             </Table.Td>
-                            <Table.Td w={110}>
+                            <Table.Td>
                               <StateBadge plan={plan} />
                             </Table.Td>
                             <Table.Td>

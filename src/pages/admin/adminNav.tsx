@@ -6,6 +6,7 @@ import {
   IconChartBar,
   IconClockHour4,
   IconCpu,
+  IconCircuitBattery,
   IconCpu2,
   IconListCheck,
   IconNotebook,
@@ -89,6 +90,7 @@ export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
       },
       { path: 'operations', label: 'Операції', icon: <IconListCheck size={20} />, hint: 'Операції та нормативи часу' },
       { path: 'firmware', label: 'Прошивки', icon: <IconCpu size={20} />, hint: 'Файли прошивок і їхні налаштування' },
+      { path: 'board-types', label: 'Типи плат', icon: <IconCircuitBattery size={20} />, hint: 'Типи плат і поля для парсингу тестових даних' },
     ],
   },
   {

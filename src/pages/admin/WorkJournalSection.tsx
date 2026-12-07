@@ -96,7 +96,6 @@ export function WorkJournalSection() {
     {
       key: 'note',
       label: 'Примітка',
-      wrap: true,
       render: (row) =>
         row.note || (
           <Text span c="dimmed" size="sm">

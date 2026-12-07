@@ -27,7 +27,7 @@ export function OperationsSection() {
   });
 
   const columns: Column<Operation>[] = [
-    { key: 'number', label: '№', width: 80, editor: { type: 'number', min: 0 } },
+    { key: 'number', label: '№', editor: { type: 'number', min: 0 } },
     { key: 'name', label: 'Назва', editor: { type: 'text' } },
     {
       key: 'standardSeconds',

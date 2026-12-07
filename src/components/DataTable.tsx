@@ -46,14 +46,11 @@ export interface Column<T> {
   editor?: EditorSpec | ((row: T) => EditorSpec | null);
   sortable?: boolean;
   searchable?: boolean;
-  width?: number | string;
   align?: 'left' | 'right' | 'center';
   /** Not shown in the phone (card) layout. */
   hideOnMobile?: boolean;
   /** Not shown in the desktop table (card layout only). */
   hideOnDesktop?: boolean;
-  /** Long text that may wrap onto several lines; other cells stay on one line. */
-  wrap?: boolean;
   /** Hidden in the desktop table until switched on in the "Колонки" menu (needs tableId). */
   hidden?: boolean;
 }
@@ -334,11 +331,10 @@ export function DataTable<T>({
   return (
     <Box>
       {header}
-      <ScrollArea type="auto" offsetScrollbars className={classes.scroll}>
+      <ScrollArea type="auto" scrollbars="x" offsetScrollbars="x" className={classes.scroll}>
         <Table
           highlightOnHover
           verticalSpacing="xs"
-          stickyHeader
           className={classes.table}
         >
           <Table.Thead>
@@ -347,7 +343,7 @@ export function DataTable<T>({
                 const sortable = column.sortable !== false;
                 const active = sort?.key === column.key;
                 return (
-                  <Table.Th key={column.key} w={column.width} ta={column.align}>
+                  <Table.Th key={column.key} ta={column.align}>
                     {sortable ? (
                       <UnstyledButton
                         onClick={() => toggleSort(column.key)}
@@ -370,7 +366,8 @@ export function DataTable<T>({
                   </Table.Th>
                 );
               })}
-              {rowActions && <Table.Th w={1} className={classes.actions} />}
+              <Table.Th className={classes.filler} aria-hidden />
+              {rowActions && <Table.Th className={classes.actions} />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -379,9 +376,10 @@ export function DataTable<T>({
                   <Table.Tr key={index}>
                     {tableColumns.map((column) => (
                       <Table.Td key={column.key}>
-                        <Skeleton height={14} radius="sm" />
+                        <Skeleton height={14} width={90} radius="sm" />
                       </Table.Td>
                     ))}
+                    <Table.Td className={classes.filler} aria-hidden />
                     {rowActions && <Table.Td />}
                   </Table.Tr>
                 ))
@@ -393,14 +391,13 @@ export function DataTable<T>({
                     style={rowStyle?.(row)}
                   >
                     {tableColumns.map((column) => (
-                      <Table.Td
-                        key={column.key}
-                        ta={column.align}
-                        className={column.wrap ? classes.wrap : classes.nowrap}
-                      >
-                        {cell(column, row)}
+                      <Table.Td key={column.key} ta={column.align}>
+                        <div className={classes.content} data-align={column.align}>
+                          {cell(column, row)}
+                        </div>
                       </Table.Td>
                     ))}
+                    <Table.Td className={classes.filler} aria-hidden />
                     {rowActions && (
                       <Table.Td className={classes.actions} onClick={(event) => event.stopPropagation()}>
                         <Group gap={4} wrap="nowrap" justify="flex-end">

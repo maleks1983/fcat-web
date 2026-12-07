@@ -12,13 +12,21 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { IconDownload, IconFileDescription, IconFileText, IconSearch, IconTemplate } from '@tabler/icons-react';
+import {
+  IconDownload,
+  IconFileDescription,
+  IconFileText,
+  IconPlus,
+  IconSearch,
+  IconTemplate,
+} from '@tabler/icons-react';
 import { firmwareApi, keys, productsApi } from '../api/endpoints';
 import type { Firmware, Product } from '../api/types';
 import { PageHeader } from '../components/common';
 import { EmptyState } from '../components/Section';
 import { matchesSearch } from '../lib/format';
 import { notifyError } from '../lib/notify';
+import { ProductForm } from './admin/ProductsSection';
 
 const isImage = (url: string | null) => Boolean(url && /\.(png|jpe?g|webp|gif|svg)$/i.test(url));
 
@@ -26,6 +34,7 @@ export default function ProductCatalogPage() {
   const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
   const firmware = useQuery({ queryKey: keys.firmware, queryFn: firmwareApi.list });
   const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
 
   const byId = useMemo(() => new Map((firmware.data ?? []).map((fw) => [fw.id, fw])), [firmware.data]);
   const list = useMemo(
@@ -38,7 +47,15 @@ export default function ProductCatalogPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Каталог продуктів" description="Продукти, їхні прошивки, корпуси та документи" />
+      <PageHeader
+        title="Каталог продуктів"
+        description="Продукти, їхні прошивки, корпуси та документи"
+        actions={
+          <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)}>
+            Додати продукт
+          </Button>
+        }
+      />
       <TextInput
         leftSection={<IconSearch size={16} />}
         placeholder="Пошук продукту або прошивки"
@@ -61,6 +78,7 @@ export default function ProductCatalogPage() {
           ))}
         </SimpleGrid>
       )}
+      {adding && <ProductForm product={null} onClose={() => setAdding(false)} />}
     </Stack>
   );
 }

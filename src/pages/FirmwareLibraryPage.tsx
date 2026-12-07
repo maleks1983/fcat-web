@@ -15,19 +15,23 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import { IconCopy, IconDownload, IconSearch } from '@tabler/icons-react';
+import { IconCopy, IconDownload, IconPlus, IconSearch } from '@tabler/icons-react';
 import { firmwareApi, keys } from '../api/endpoints';
 import type { Firmware } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
 import { PageHeader } from '../components/common';
 import { EmptyState } from '../components/Section';
 import { MCU_LABELS, WORK_MODE_LABELS } from '../lib/labels';
-import { matchesSearch } from '../lib/format';
+import { formatTimer, matchesSearch } from '../lib/format';
 import { notifyError } from '../lib/notify';
+import { FirmwareForm } from './admin/FirmwareSection';
 
 export default function FirmwareLibraryPage() {
+  const { isAdmin } = useAuth();
   const query = useQuery({ queryKey: keys.firmware, queryFn: firmwareApi.list });
   const [search, setSearch] = useState('');
   const [mcu, setMcu] = useState('all');
+  const [adding, setAdding] = useState(false);
 
   const list = useMemo(
     () =>
@@ -40,7 +44,18 @@ export default function FirmwareLibraryPage() {
 
   return (
     <Stack gap="lg">
-      <PageHeader title="Прошивки" description="Бібліотека прошивок для завантаження" />
+      <PageHeader
+        title="Прошивки"
+        description="Бібліотека прошивок для завантаження"
+        actions={
+          // Flashers see this page too, but only an admin manages the library.
+          isAdmin && (
+            <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)}>
+              Додати прошивку
+            </Button>
+          )
+        }
+      />
       <Group gap="sm" wrap="wrap">
         <TextInput
           leftSection={<IconSearch size={16} />}
@@ -75,6 +90,7 @@ export default function FirmwareLibraryPage() {
           ))}
         </SimpleGrid>
       )}
+      {adding && <FirmwareForm firmware={null} onClose={() => setAdding(false)} />}
     </Stack>
   );
 }
@@ -83,9 +99,9 @@ function FirmwareCard({ firmware: fw }: { firmware: Firmware }) {
   const [busy, setBusy] = useState(false);
 
   const params = [
-    fw.safetyTimerSeconds !== null && `Таймер безпеки ${fw.safetyTimerSeconds} с`,
-    fw.combatModeActivationTimeSeconds !== null && `Активація ${fw.combatModeActivationTimeSeconds} с`,
-    fw.selfDestructionTimeSeconds !== null && `Самоліквідація ${fw.selfDestructionTimeSeconds} с`,
+    fw.safetyTimerSeconds !== null && `Таймер безпеки ${formatTimer(fw.safetyTimerSeconds)}`,
+    fw.combatModeActivationTimeSeconds !== null && `Активація ${formatTimer(fw.combatModeActivationTimeSeconds)}`,
+    fw.selfDestructionTimeSeconds !== null && `Самоліквідація ${formatTimer(fw.selfDestructionTimeSeconds)}`,
     fw.inertialActivationEnabled &&
       `Інерційне${fw.inertialActivationSensitivityG ? ` ${fw.inertialActivationSensitivityG} G` : ''}`,
   ].filter(Boolean) as string[];

@@ -17,6 +17,7 @@ import {
 import { DateInput, DateTimePicker } from '@mantine/dates';
 import { IconCheck, IconPencil, IconX } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { DurationInput } from './DurationInput';
 import classes from './EditableValue.module.css';
 
 export type Option = { value: string; label: string };
@@ -25,6 +26,8 @@ export type EditorSpec =
   | { type: 'text'; placeholder?: string }
   | { type: 'textarea' }
   | { type: 'number'; min?: number; max?: number; step?: number; decimalScale?: number }
+  /** Seconds, typed as seconds, minutes or hours. */
+  | { type: 'duration' }
   | { type: 'boolean' }
   | { type: 'select'; options: Option[]; clearable?: boolean }
   | { type: 'multiselect'; options: Option[] }
@@ -176,6 +179,16 @@ export function EditableValue({ value, display, editor, onSave, disabled }: Prop
         />
       );
       break;
+    case 'duration':
+      input = (
+        <DurationInput
+          {...common}
+          value={draft === null || draft === undefined ? '' : Number(draft)}
+          onChange={(next) => setDraft(next === '' ? null : next)}
+          onBlur={() => void commit(draft)}
+        />
+      );
+      break;
     case 'select':
       input = (
         <Select
@@ -239,7 +252,7 @@ export function EditableValue({ value, display, editor, onSave, disabled }: Prop
         <Loader size={14} />
       ) : (
         (editor.type === 'text' || editor.type === 'textarea' || editor.type === 'number' ||
-          editor.type === 'multiselect' || editor.type === 'datetime') && (
+          editor.type === 'duration' || editor.type === 'multiselect' || editor.type === 'datetime') && (
           <>
             <Tooltip label="Зберегти (Enter)">
               <ActionIcon

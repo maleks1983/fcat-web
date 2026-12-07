@@ -6,6 +6,7 @@ import { UsersSection } from './UsersSection';
 import { OperationsSection } from './OperationsSection';
 import { ProductsSection } from './ProductsSection';
 import { FirmwareSection } from './FirmwareSection';
+import { BoardTypesSection } from './BoardTypesSection';
 import { PlansSection } from './PlansSection';
 import { ShiftsSection } from './ShiftsSection';
 import { ReportsSection } from './ReportsSection';
@@ -31,6 +32,7 @@ const ELEMENTS: Record<string, ReactNode> = {
   products: <ProductsSection />,
   operations: <OperationsSection />,
   firmware: <FirmwareSection />,
+  'board-types': <BoardTypesSection />,
   users: <UsersSection />,
   reports: <ReportsSection />,
 };

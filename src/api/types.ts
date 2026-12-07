@@ -25,6 +25,10 @@ export type OrderStatus =
 export type McuType = 'C011' | 'G030';
 export type WorkMode = 'AUTONOMOUS' | 'EXTENDED' | 'BOTH';
 
+export interface BoardTypeField { name: string; label: string | null; value: string; }
+export interface BoardType { id: number; name: string; description: string | null; fields: BoardTypeField[]; }
+export type BoardTypeSave = Omit<BoardType, 'id'>;
+
 export interface LoginResponse {
   id: number | null;
   username: string;
@@ -119,9 +123,11 @@ export interface Firmware {
   inertialActivationSensitivityG: number | null;
   disarmResetsSelfInitiation: boolean | null;
   signalLostResetsSelfInitiation: boolean | null;
+  boardTypeId: number | null;
+  boardTypeName: string | null;
 }
 
-export type FirmwareSave = Omit<Firmware, 'id' | 'fileName' | 'dataChecksumSha256'> & {
+export type FirmwareSave = Omit<Firmware, 'id' | 'fileName' | 'dataChecksumSha256' | 'boardTypeName'> & {
   file?: File | null;
 };
 

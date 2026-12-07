@@ -33,6 +33,19 @@ export function formatDuration(totalSeconds: number | null | undefined): string 
   return `${seconds % 60} сек`;
 }
 
+/** The largest unit (in seconds) that keeps the number whole: 7200 → 2 × 3600, 90 → 90 × 1. */
+export function splitSeconds(seconds: number): { amount: number; unit: number } {
+  const unit = [3600, 60].find((size) => seconds > 0 && seconds % size === 0) ?? 1;
+  return { amount: seconds / unit, unit };
+}
+
+/** A timer setting, exact and in one unit: 7200 → "2 год", 120 → "2 хв", 90 → "90 сек". */
+export function formatTimer(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return '—';
+  const { amount, unit } = splitSeconds(seconds);
+  return `${amount} ${unit === 3600 ? 'год' : unit === 60 ? 'хв' : 'сек'}`;
+}
+
 export function formatNumber(value: number | null | undefined, digits = 0): string {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
   return Number(value).toLocaleString('uk-UA', { maximumFractionDigits: digits });

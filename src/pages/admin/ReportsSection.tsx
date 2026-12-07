@@ -139,8 +139,8 @@ function ProductOrders({ product, onClose }: { product: string; onClose: () => v
           <Loader />
         </Group>
       ) : orders.data?.length ? (
-        <Table.ScrollContainer minWidth={420}>
-          <Table highlightOnHover verticalSpacing="xs">
+        <Table.ScrollContainer minWidth={0}>
+          <Table highlightOnHover verticalSpacing="xs" className="fit-table" data-scroll>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Посилка</Table.Th>

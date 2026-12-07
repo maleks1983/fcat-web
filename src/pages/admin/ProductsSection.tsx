@@ -52,17 +52,10 @@ function firmwareOptions(firmware: Firmware[] | undefined, mcu?: 'C011' | 'G030'
 
 const idOrNull = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number(value));
 
-export function ProductsSection() {
-  const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
+/** Choices for the product fields, shared by the table cells and the form. */
+function useProductOptions() {
   const firmware = useQuery({ queryKey: keys.firmware, queryFn: firmwareApi.list });
   const operations = useQuery({ queryKey: keys.operations, queryFn: () => operationsApi.list() });
-  const [editing, setEditing] = useState<Product | 'new' | null>(null);
-
-  const update = useAction(
-    ({ id, dto }: { id: number; dto: ProductSave }) => productsApi.update(id, dto),
-    { invalidate: [keys.products], success: 'Збережено' },
-  );
-  const remove = useDelete(productsApi.remove, { invalidate: [keys.products], what: 'продукт' });
 
   const allFirmware = useMemo(() => firmwareOptions(firmware.data), [firmware.data]);
   const c0Firmware = useMemo(() => firmwareOptions(firmware.data, 'C011'), [firmware.data]);
@@ -74,6 +67,20 @@ export function ProductsSection() {
         .map((op) => ({ value: String(op.id), label: `${op.number ?? ''} ${op.name}`.trim() })),
     [operations.data],
   );
+
+  return { allFirmware, c0Firmware, g0Firmware, operationOptions };
+}
+
+export function ProductsSection() {
+  const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
+  const { allFirmware, c0Firmware, g0Firmware, operationOptions } = useProductOptions();
+  const [editing, setEditing] = useState<Product | 'new' | null>(null);
+
+  const update = useAction(
+    ({ id, dto }: { id: number; dto: ProductSave }) => productsApi.update(id, dto),
+    { invalidate: [keys.products], success: 'Збережено' },
+  );
+  const remove = useDelete(productsApi.remove, { invalidate: [keys.products], what: 'продукт' });
 
   const columns: Column<Product>[] = [
     { key: 'name', label: 'Назва', editor: { type: 'text' } },
@@ -102,7 +109,6 @@ export function ProductsSection() {
     },
     {
       key: 'operationIds',
-      wrap: true,
       label: 'Операції',
       sortable: false,
       value: (p) => p.operations.map((op) => String(op.id)),
@@ -126,7 +132,6 @@ export function ProductsSection() {
     { key: 'instructionIncluded', label: 'Інструкція', editor: { type: 'boolean' } },
     {
       key: 'description',
-      wrap: true,
       label: 'Опис',
       editor: { type: 'textarea' },
       render: (p) => (
@@ -168,18 +173,11 @@ export function ProductsSection() {
         }
       />
       {editing && (
-        <ProductForm
-          product={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-          firmware={{ all: allFirmware, c0: c0Firmware, g0: g0Firmware }}
-          operations={operationOptions}
-        />
+        <ProductForm product={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
       )}
     </>
   );
 }
-
-type Options = { value: string; label: string }[];
 
 interface FormValues {
   name: string;
@@ -196,17 +194,8 @@ interface FormValues {
   caseTemplateUrl: string | null;
 }
 
-function ProductForm({
-  product,
-  onClose,
-  firmware,
-  operations,
-}: {
-  product: Product | null;
-  onClose: () => void;
-  firmware: { all: Options; c0: Options; g0: Options };
-  operations: Options;
-}) {
+export function ProductForm({ product, onClose }: { product: Product | null; onClose: () => void }) {
+  const { allFirmware, c0Firmware, g0Firmware, operationOptions } = useProductOptions();
   const isPhone = useMediaQuery('(max-width: 36em)');
   const save = useAction(
     (dto: ProductSave) => (product ? productsApi.update(product.id, dto) : productsApi.create(dto)),
@@ -262,15 +251,15 @@ function ProductForm({
 
           <Divider label="Прошивки" labelPosition="left" />
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
-            <Select label="Основна" data={firmware.all} clearable searchable {...form.getInputProps('firmwareId')} />
-            <Select label="Для C0 (C011)" data={firmware.c0} clearable searchable {...form.getInputProps('c0FirmwareId')} />
-            <Select label="Для G0 (G030)" data={firmware.g0} clearable searchable {...form.getInputProps('g0FirmwareId')} />
+            <Select label="Основна" data={allFirmware} clearable searchable {...form.getInputProps('firmwareId')} />
+            <Select label="Для C0 (C011)" data={c0Firmware} clearable searchable {...form.getInputProps('c0FirmwareId')} />
+            <Select label="Для G0 (G030)" data={g0Firmware} clearable searchable {...form.getInputProps('g0FirmwareId')} />
           </SimpleGrid>
 
           <MultiSelect
             label="Операції"
             description="Що робиться з цим продуктом"
-            data={operations}
+            data={operationOptions}
             searchable
             {...form.getInputProps('operationIds')}
           />

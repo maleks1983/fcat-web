@@ -94,7 +94,6 @@ export function ShiftsSection() {
     },
     {
       key: 'operations',
-      wrap: true,
       label: 'Операції',
       sortable: false,
       value: (s) => (s.operations ?? []).map((op) => op.operationName).join(', '),

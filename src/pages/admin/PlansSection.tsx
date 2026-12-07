@@ -118,7 +118,6 @@ export function PlansSection() {
       label: 'Дата',
       editor: { type: 'date' },
       render: (p) => formatDate(p.planDate),
-      width: 120,
     },
     {
       key: 'status',
@@ -148,14 +147,13 @@ export function PlansSection() {
         ),
       editor: { type: 'select', options: orderOptions, clearable: true },
     },
-    { key: 'quantity', label: 'План', editor: { type: 'number', min: 1 }, align: 'right', width: 80 },
+    { key: 'quantity', label: 'План', editor: { type: 'number', min: 1 }, align: 'right' },
     {
       key: 'actualQuantity',
       label: 'Факт',
       editor: { type: 'number', min: 0 },
       render: (p) => (p.actualQuantity == null ? <Text c="dimmed" span>—</Text> : String(p.actualQuantity)),
       align: 'right',
-      width: 80,
     },
     { key: 'boxId', label: 'Коробка', hideOnMobile: true, hidden: true, editor: { type: 'number', min: 1 } },
     {
@@ -191,7 +189,6 @@ export function PlansSection() {
     },
     {
       key: 'comment',
-      wrap: true,
       hidden: true,
       label: 'Коментар',
       editor: { type: 'textarea' },

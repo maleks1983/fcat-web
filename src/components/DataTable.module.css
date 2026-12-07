@@ -11,14 +11,11 @@
 .scroll {
   border: 1px solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-md);
-  max-height: calc(100dvh - 260px);
 }
 
 .table {
   font-size: var(--mantine-font-size-sm);
-  /* Columns take the width of their content; the area scrolls sideways when they do not fit. */
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
 
   & thead th {
     white-space: nowrap;
@@ -26,14 +23,29 @@
   }
 }
 
-.nowrap {
-  white-space: nowrap;
+/* A cell is as wide as its content, up to the limit; longer text wraps. */
+.content {
+  width: max-content;
+  max-width: var(--table-cell-max-width);
+  overflow-wrap: anywhere;
+
+  &[data-align='right'] {
+    margin-inline-start: auto;
+  }
+
+  &[data-align='center'] {
+    margin-inline: auto;
+  }
+
+  &:has(textarea) {
+    width: var(--table-cell-max-width);
+  }
 }
 
-.wrap {
-  white-space: normal;
-  min-width: 180px;
-  max-width: 320px;
+/* An empty column that takes the free width, so the others stay as wide as their content. */
+.filler {
+  width: 100%;
+  padding: 0;
 }
 
 /* Row buttons stay visible at the right edge while the table scrolls sideways. */

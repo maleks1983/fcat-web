@@ -6,6 +6,25 @@ body {
   background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
 }
 
+:root {
+  /* The widest a table cell may be; longer content wraps. */
+  --table-cell-max-width: 320px;
+}
+
+/* A plain table (not DataTable) whose columns are as wide as their content. */
+table.fit-table {
+  width: auto;
+  align-self: flex-start; /* a Card is a flex column and would stretch it */
+}
+.fit-table td {
+  max-width: var(--table-cell-max-width);
+  overflow-wrap: anywhere;
+}
+/* Inside a sideways scroll area: scroll rather than squeeze the columns. */
+table.fit-table[data-scroll] {
+  width: max-content;
+}
+
 /* Numbers in tables line up. */
 table td {
   font-variant-numeric: tabular-nums;

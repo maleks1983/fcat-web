@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Group, Text } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { IconAlertTriangle, IconCalendar } from '@tabler/icons-react';
+import { IconCalendar } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { adminApi, keys } from '../../../api/endpoints';
 import type { AdminRecordKind } from '../../../api/types';
@@ -11,6 +11,7 @@ import { DataTable } from '../../../components/DataTable';
 import type { Column } from '../../../components/DataTable';
 import type { Option } from '../../../components/EditableValue';
 import { RowActions } from '../../../components/common';
+import { loadFullPeriod } from '../../../lib/fullPeriod';
 import { useAction, useDelete } from '../../../lib/mutations';
 
 const iso = (date: dayjs.Dayjs) => date.format('YYYY-MM-DD');
@@ -54,7 +55,8 @@ export function RecordsSection<T extends { id: number }>({
 
   const records = useQuery({
     queryKey: keys.boxes('admin', kind, from, to),
-    queryFn: () => adminApi.records<T>(kind, from!, to!),
+    queryFn: ({ signal }) =>
+      loadFullPeriod((first, last) => adminApi.records<T>(kind, first, last), from!, to!, signal),
     enabled: ready,
   });
 
@@ -66,11 +68,6 @@ export function RecordsSection<T extends { id: number }>({
 
   return (
     <>
-      {records.data?.truncated && (
-        <Alert color="yellow" icon={<IconAlertTriangle size={18} />} mb="sm" radius="md">
-          За цей період записів забагато, показано лише останні {records.data.rows.length}. Звузьте період.
-        </Alert>
-      )}
       <DataTable
         rows={records.data?.rows}
         loading={records.isLoading}
@@ -99,7 +96,9 @@ export function RecordsSection<T extends { id: number }>({
             {toolbarExtra}
             {records.data && (
               <Text size="sm" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                {records.data.rows.length} зап.
+                {/* "+": the period has more records than were loaded. */}
+                {records.data.rows.length}
+                {records.data.truncated && '+'} зап.
               </Text>
             )}
           </Group>

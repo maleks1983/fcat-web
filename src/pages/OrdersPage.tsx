@@ -133,7 +133,6 @@ export default function OrdersPage() {
       key: 'trackingNumberIn',
       label: 'Замовлення',
       hideOnMobile: true, // the waybill is the card title, the product has its own row there
-      wrap: true,
       render: (o) => (
         <Stack gap={2} maw={300} align="flex-start">
           <Group gap={2} wrap="nowrap">
@@ -148,7 +147,6 @@ export default function OrdersPage() {
       key: 'product',
       label: 'Продукт',
       hideOnDesktop: true,
-      wrap: true,
       value: (o) => `${o.productName ?? ''} ${o.description ?? ''}`,
       render: (o) => <OrderWhat order={o} />,
     },

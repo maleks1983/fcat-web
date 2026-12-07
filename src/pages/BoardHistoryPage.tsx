@@ -377,7 +377,7 @@ function Replacements({ items, onOpen }: { items: BoardReplacement[]; onOpen: (s
         </Badge>
       </Group>
       <ScrollArea type="auto">
-        <Table verticalSpacing="xs" highlightOnHover miw={640}>
+        <Table verticalSpacing="xs" highlightOnHover className="fit-table" data-scroll>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Дата</Table.Th>

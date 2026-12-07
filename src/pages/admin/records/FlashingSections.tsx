@@ -44,7 +44,6 @@ function createdAt<T extends { createdAt: string }>(): Column<T> {
     render: (row) => formatDateTime(row.createdAt),
     editor: { type: 'datetime' },
     searchable: false,
-    width: 150,
   };
 }
 
@@ -136,7 +135,6 @@ export function BoxReportsSection() {
     {
       key: 'serialNumbersText',
       label: 'Діапазон',
-      wrap: true,
       render: (row) => (
         <Text size="sm" ff="monospace" lineClamp={2} maw={320} c={row.serialNumbersText ? undefined : 'dimmed'}>
           {row.serialNumbersText || '—'}
