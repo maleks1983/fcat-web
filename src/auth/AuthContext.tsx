@@ -17,6 +17,8 @@ interface AuthValue {
   logout: () => Promise<void>;
   hasRole: (...roles: UserRole[]) => boolean;
   isAdmin: boolean;
+  /** Opens the administration section; a super admin is also an admin. */
+  isSuperAdmin: boolean;
   /** Takes tasks and works shifts (any production role; ADMIN alone is not one). */
   isWorker: boolean;
 }
@@ -82,12 +84,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthValue>(() => {
     const roles = new Set(user?.roles ?? []);
+    // SUPER_ADMIN includes every ADMIN right (the server says so too).
+    if (roles.has('SUPER_ADMIN')) roles.add('ADMIN');
     return {
       user,
       login,
       logout,
       hasRole: (...wanted) => wanted.some((role) => roles.has(role)),
       isAdmin: roles.has('ADMIN'),
+      isSuperAdmin: roles.has('SUPER_ADMIN'),
       isWorker: WORKER_ROLES.some((role) => roles.has(role)),
     };
   }, [user, login, logout]);

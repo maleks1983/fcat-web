@@ -1,6 +1,7 @@
 import type { McuType, OrderStatus, UserRole, WorkMode } from '../api/types';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
+  SUPER_ADMIN: 'Суперадміністратор',
   ADMIN: 'Адміністратор',
   OPERATOR: 'Оператор',
   FLASHER: 'Прошивальник',

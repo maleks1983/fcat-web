@@ -109,7 +109,7 @@ export function App() {
           <Route
             path="/admin/*"
             element={
-              <RequireRole roles={['ADMIN']}>
+              <RequireRole roles={['SUPER_ADMIN']}>
                 <AdminPage />
               </RequireRole>
             }

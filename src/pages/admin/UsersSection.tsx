@@ -29,6 +29,7 @@ import { confirmAction } from '../../lib/notify';
 
 const ROLE_OPTIONS = toOptions(ROLE_LABELS);
 const ROLE_COLORS: Record<UserRole, string> = {
+  SUPER_ADMIN: 'pink',
   ADMIN: 'red',
   OPERATOR: 'blue',
   FLASHER: 'violet',

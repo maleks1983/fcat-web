@@ -324,6 +324,7 @@ function ShiftListModal({ rows, onClose }: { rows: ShiftRow[]; onClose: () => vo
 }
 
 function AdminHome() {
+  const { isSuperAdmin } = useAuth();
   const date = today();
   const plans = useQuery({ queryKey: keys.plans('date', date), queryFn: () => plansApi.list({ date }) });
   const summary = useQuery({ queryKey: keys.boxes('today-summary'), queryFn: boardsApi.todaySummary });
@@ -342,9 +343,11 @@ function AdminHome() {
     <Stack gap="lg">
       <Group justify="space-between" align="flex-end" wrap="wrap">
         <Greeting subtitle="огляд виробництва" />
-        <Button component={Link} to="/admin/plans" variant="light" rightSection={<IconArrowRight size={16} />}>
-          Керувати планом
-        </Button>
+        {isSuperAdmin && (
+          <Button component={Link} to="/admin/plans" variant="light" rightSection={<IconArrowRight size={16} />}>
+            Керувати планом
+          </Button>
+        )}
       </Group>
 
       <SimpleGrid cols={{ base: 2, md: 3, xl: 5 }}>

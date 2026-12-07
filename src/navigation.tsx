@@ -83,7 +83,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Адміністрування',
     short: 'Адмін',
     icon: <IconSettings size={20} />,
-    roles: ['ADMIN'],
+    roles: ['SUPER_ADMIN'],
     mobile: true,
   },
 ];
