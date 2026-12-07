@@ -30,7 +30,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { useLiveUpdates } from "../api/live";
 import { visibleItems } from "../navigation";
-import { ADMIN_GROUPS } from "../pages/admin/adminNav";
+import { areaOf } from "../pages/admin/adminNav";
 import { ROLE_LABELS } from "../lib/labels";
 import classes from "./AppLayout.module.css";
 
@@ -57,8 +57,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const scheme = useComputedColorScheme("light");
 
   const items = visibleItems(hasRole);
-  // In the admin panel the left panel is the admin menu, with a way back.
-  const inAdmin = pathname.startsWith("/admin");
+  // In the admin panel or the reference data the left panel is that area's menu, with a way back.
+  const pathArea = areaOf(pathname);
+  const area = pathArea && hasRole(...pathArea.roles) ? pathArea : null;
   const bottomItems = items.filter((item) => item.mobile).slice(0, 4);
 
   const themeToggle = (
@@ -160,7 +161,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <AppShell.Navbar p="sm">
         <AppShell.Section grow component={ScrollArea}>
-          {inAdmin ? (
+          {area ? (
             <Stack gap={2}>
               <NavLink
                 component={RouterNavLink}
@@ -171,7 +172,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 className={classes.navLink}
                 c="dimmed"
               />
-              {ADMIN_GROUPS.map((group) => (
+              {area.groups.map((group) => (
                 <Stack key={group.label} gap={2} mt="sm">
                   <Text
                     size="xs"
@@ -187,10 +188,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     <NavLink
                       key={section.path}
                       component={RouterNavLink}
-                      to={`/admin/${section.path}`}
+                      to={`${area.base}/${section.path}`}
                       label={section.label}
                       leftSection={section.icon}
-                      active={pathname.startsWith(`/admin/${section.path}`)}
+                      active={pathname.startsWith(`${area.base}/${section.path}`)}
                       onClick={close}
                       className={classes.navLink}
                     />

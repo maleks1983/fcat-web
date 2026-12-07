@@ -18,7 +18,8 @@ import {
   ReplacementsSection,
   ReworksSection,
 } from './records/FlashingSections';
-import { ADMIN_GROUPS, ADMIN_SECTIONS } from './adminNav';
+import { ADMIN_AREA, sectionsOf } from './adminNav';
+import type { SectionArea } from './adminNav';
 
 const ELEMENTS: Record<string, ReactNode> = {
   plans: <PlansSection />,
@@ -37,12 +38,13 @@ const ELEMENTS: Record<string, ReactNode> = {
   reports: <ReportsSection />,
 };
 
-/** The sections themselves; the left panel of the app is their menu (on phones, a list here). */
-export default function AdminPage() {
+/** The sections of one area; the left panel of the app is their menu (on phones, a list here). */
+export function SectionsPage({ area }: { area: SectionArea }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const phone = useMediaQuery('(max-width: 48em)');
-  const current = ADMIN_SECTIONS.find((section) => section.path === pathname.split('/')[2]) ?? ADMIN_SECTIONS[0];
+  const sections = sectionsOf(area);
+  const current = sections.find((section) => section.path === pathname.split('/')[2]) ?? sections[0];
 
   return (
     <>
@@ -56,8 +58,8 @@ export default function AdminPage() {
         {phone && (
           <Select
             value={current.path}
-            onChange={(value) => value && navigate(`/admin/${value}`)}
-            data={ADMIN_GROUPS.map((group) => ({
+            onChange={(value) => value && navigate(`${area.base}/${value}`)}
+            data={area.groups.map((group) => ({
               group: group.label,
               items: group.sections.map((section) => ({ value: section.path, label: section.label })),
             }))}
@@ -68,11 +70,16 @@ export default function AdminPage() {
         )}
       </Group>
       <Routes>
-        {ADMIN_SECTIONS.map((section) => (
+        {sections.map((section) => (
           <Route key={section.path} path={section.path} element={ELEMENTS[section.path]} />
         ))}
-        <Route path="*" element={<Navigate to={ADMIN_SECTIONS[0].path} replace />} />
+        <Route path="*" element={<Navigate to={sections[0].path} replace />} />
       </Routes>
     </>
   );
+}
+
+/** Direct edits of the tables: super admin only. */
+export default function AdminPage() {
+  return <SectionsPage area={ADMIN_AREA} />;
 }

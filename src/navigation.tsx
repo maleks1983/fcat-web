@@ -1,5 +1,6 @@
 ﻿import type { ReactNode } from 'react';
 import {
+  IconBooks,
   IconBriefcase,
   IconBuildingWarehouse,
   IconCpu,
@@ -76,6 +77,13 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Історія плат',
     short: 'Плати',
     icon: <IconHistory size={20} />,
+    roles: ['ADMIN'],
+  },
+  {
+    path: '/references',
+    label: 'Довідники',
+    short: 'Довідники',
+    icon: <IconBooks size={20} />,
     roles: ['ADMIN'],
   },
   {

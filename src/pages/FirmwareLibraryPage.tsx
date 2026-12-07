@@ -27,7 +27,7 @@ import { notifyError } from '../lib/notify';
 import { FirmwareForm } from './admin/FirmwareSection';
 
 export default function FirmwareLibraryPage() {
-  const { isSuperAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const query = useQuery({ queryKey: keys.firmware, queryFn: firmwareApi.list });
   const [search, setSearch] = useState('');
   const [mcu, setMcu] = useState('all');
@@ -48,8 +48,8 @@ export default function FirmwareLibraryPage() {
         title="Прошивки"
         description="Бібліотека прошивок для завантаження"
         actions={
-          // Flashers and admins see this page too, but only a super admin manages the library.
-          isSuperAdmin && (
+          // Flashers see this page too, but only an admin manages the library.
+          isAdmin && (
             <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)}>
               Додати прошивку
             </Button>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { UserRole } from '../../api/types';
 import {
   IconAddressBook,
   IconBox,
@@ -24,7 +25,7 @@ export interface AdminNavItem {
   hint: string;
 }
 
-/** Sections of the admin panel, by area. The left panel shows them while the admin panel is open. */
+/** Sections of the admin panel (super admin only): direct edits of the tables. */
 export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
   {
     label: 'Виробництво',
@@ -74,8 +75,24 @@ export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
     ],
   },
   {
+    label: 'Звіти',
+    sections: [
+      { path: 'reports', label: 'Звіти', icon: <IconChartBar size={20} />, hint: 'Підсумки за місяць і вивантаження' },
+    ],
+  },
+];
+
+/** Reference data an admin keeps: who works, for whom, on what. */
+export const REFERENCE_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
+  {
     label: 'Довідники',
     sections: [
+      {
+        path: 'users',
+        label: 'Користувачі',
+        icon: <IconUsers size={20} />,
+        hint: 'Облікові записи, ролі, номери прошивальників',
+      },
       {
         path: 'clients',
         label: 'Клієнти',
@@ -93,18 +110,22 @@ export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
       { path: 'board-types', label: 'Типи плат', icon: <IconCircuitBattery size={20} />, hint: 'Типи плат і поля для парсингу тестових даних' },
     ],
   },
-  {
-    label: 'Люди й звіти',
-    sections: [
-      {
-        path: 'users',
-        label: 'Користувачі',
-        icon: <IconUsers size={20} />,
-        hint: 'Облікові записи, ролі, номери прошивальників',
-      },
-      { path: 'reports', label: 'Звіти', icon: <IconChartBar size={20} />, hint: 'Підсумки за місяць і вивантаження' },
-    ],
-  },
 ];
 
-export const ADMIN_SECTIONS = ADMIN_GROUPS.flatMap((group) => group.sections);
+export interface SectionArea {
+  /** Route prefix, e.g. /admin. */
+  base: string;
+  groups: { label: string; sections: AdminNavItem[] }[];
+  /** Who may open it. */
+  roles: UserRole[];
+}
+
+export const ADMIN_AREA: SectionArea = { base: '/admin', groups: ADMIN_GROUPS, roles: ['SUPER_ADMIN'] };
+export const REFERENCE_AREA: SectionArea = { base: '/references', groups: REFERENCE_GROUPS, roles: ['ADMIN'] };
+
+/** The area whose own left-panel menu replaces the main one at this path, if any. */
+export function areaOf(pathname: string): SectionArea | null {
+  return [ADMIN_AREA, REFERENCE_AREA].find((area) => pathname.startsWith(area.base)) ?? null;
+}
+
+export const sectionsOf = (area: SectionArea) => area.groups.flatMap((group) => group.sections);

@@ -25,9 +25,21 @@ import { RowActions } from '../../components/common';
 import { ROLE_LABELS, toOptions } from '../../lib/labels';
 import { personName } from '../../lib/format';
 import { useAction } from '../../lib/mutations';
+import { useAuth } from '../../auth/AuthContext';
 import { confirmAction } from '../../lib/notify';
 
 const ROLE_OPTIONS = toOptions(ROLE_LABELS);
+/** An admin gives every role but SUPER_ADMIN; only a super admin grants that one. */
+const ADMIN_ROLE_OPTIONS = ROLE_OPTIONS.filter((option) => option.value !== 'SUPER_ADMIN');
+
+function useRoleRules() {
+  const { isSuperAdmin } = useAuth();
+  return {
+    roleOptions: isSuperAdmin ? ROLE_OPTIONS : ADMIN_ROLE_OPTIONS,
+    /** A super admin's account is changed only by a super admin (the server refuses the rest). */
+    locked: (user: User) => !isSuperAdmin && user.roles.includes('SUPER_ADMIN'),
+  };
+}
 const ROLE_COLORS: Record<UserRole, string> = {
   SUPER_ADMIN: 'pink',
   ADMIN: 'red',
@@ -57,6 +69,7 @@ function fullName(user: User) {
 }
 
 export function UsersSection() {
+  const { roleOptions, locked } = useRoleRules();
   const query = useQuery({ queryKey: keys.users, queryFn: usersApi.list });
   const [editing, setEditing] = useState<User | 'new' | null>(null);
 
@@ -92,17 +105,17 @@ export function UsersSection() {
     {
       key: 'lastName',
       label: 'Прізвище',
-      editor: { type: 'text' },
+      editor: (user) => (locked(user) ? null : { type: 'text' }),
       render: (user) => user.lastName || '—',
     },
-    { key: 'firstName', label: "Ім'я", editor: { type: 'text' } },
-    { key: 'secondName', label: 'По батькові', editor: { type: 'text' }, hideOnMobile: true },
-    { key: 'phone', label: 'Телефон', editor: { type: 'text', placeholder: '380…' } },
+    { key: 'firstName', label: "Ім'я", editor: (user) => (locked(user) ? null : { type: 'text' }) },
+    { key: 'secondName', label: 'По батькові', editor: (user) => (locked(user) ? null : { type: 'text' }), hideOnMobile: true },
+    { key: 'phone', label: 'Телефон', editor: (user) => (locked(user) ? null : { type: 'text', placeholder: '380…' }) },
     {
       key: 'roles',
       label: 'Ролі',
       value: (user) => user.roles,
-      editor: { type: 'multiselect', options: ROLE_OPTIONS },
+      editor: (user) => (locked(user) ? null : { type: 'multiselect', options: roleOptions }),
       sortable: false,
       render: (user) => (
         <Group gap={4}>
@@ -143,7 +156,7 @@ export function UsersSection() {
           update.run({ id: user.id, dto: { ...toSave(user), [key]: value } }).then(() => undefined)
         }
         rowStyle={(user) => (isActive(user) ? undefined : { opacity: 0.6 })}
-        rowActions={(user) => (
+        rowActions={(user) => locked(user) ? null : (
           <RowActions onEdit={() => setEditing(user)}>
             {isActive(user) ? (
               <Tooltip label="Деактивувати">
@@ -183,6 +196,7 @@ export function UsersSection() {
 }
 
 function UserForm({ user, onClose }: { user: User | null; onClose: () => void }) {
+  const { roleOptions } = useRoleRules();
   const save = useAction(
     (dto: UserSave) => (user ? usersApi.update(user.id, dto) : usersApi.create(dto)),
     { invalidate: [keys.users], success: user ? 'Користувача оновлено' : 'Користувача додано' },
@@ -234,7 +248,7 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
               {...form.getInputProps('password')}
             />
           </SimpleGrid>
-          <MultiSelect label="Ролі" withAsterisk data={ROLE_OPTIONS} {...form.getInputProps('roles')} />
+          <MultiSelect label="Ролі" withAsterisk data={roleOptions} {...form.getInputProps('roles')} />
           {user && (
             <Switch
               label="Активний"

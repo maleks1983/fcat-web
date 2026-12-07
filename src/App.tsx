@@ -14,6 +14,7 @@ const WorkLogPage = lazy(() => import('./pages/WorkLogPage'));
 const FirmwareLibraryPage = lazy(() => import('./pages/FirmwareLibraryPage'));
 const BoardHistoryPage = lazy(() => import('./pages/BoardHistoryPage'));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'));
+const ReferencesPage = lazy(() => import('./pages/admin/ReferencesPage'));
 const WarehousePage = lazy(() => import('./pages/WarehousePage'));
 const BoxPage = lazy(() => import('./pages/BoxPage'));
 const ProductCatalogPage = lazy(() => import('./pages/ProductCatalogPage'));
@@ -103,6 +104,14 @@ export function App() {
             element={
               <RequireRole roles={['ADMIN']}>
                 <BoardHistoryPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/references/*"
+            element={
+              <RequireRole roles={['ADMIN']}>
+                <ReferencesPage />
               </RequireRole>
             }
           />
