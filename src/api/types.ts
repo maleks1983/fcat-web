@@ -168,9 +168,11 @@ export interface Firmware {
   signalLastSeenTimeoutEnabled: boolean | null;
   boardTypeId: number | null;
   boardTypeName: string | null;
+  /** Hidden from the library; boards flashed with it keep it. */
+  archived: boolean;
 }
 
-export type FirmwareSave = Omit<Firmware, 'id' | 'fileName' | 'dataChecksumSha256' | 'boardTypeName'> & {
+export type FirmwareSave = Omit<Firmware, 'id' | 'fileName' | 'dataChecksumSha256' | 'boardTypeName' | 'archived'> & {
   file?: File | null;
 };
 
