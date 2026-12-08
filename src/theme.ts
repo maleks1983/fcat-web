@@ -11,8 +11,8 @@ const brand: MantineColorsTuple = [
   '#359a60',
   '#248552',
   '#1b6b42',
-  '#145536',
-  '#0d3f28',
+  '#11492f',
+  '#0a3523',
 ];
 
 // Graphite: work that is under way, shown without adding another bright colour.
@@ -31,7 +31,7 @@ const slate: MantineColorsTuple = [
 
 export const theme = createTheme({
   primaryColor: 'brand',
-  primaryShade: { light: 7, dark: 5 },
+  primaryShade: { light: 8, dark: 6 },
   colors: { brand, slate },
   defaultRadius: 'md',
   cursorType: 'pointer',

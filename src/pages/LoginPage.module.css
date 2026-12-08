@@ -1,6 +1,6 @@
 .page {
   background:
-    radial-gradient(1200px 600px at 10% -10%, light-dark(rgba(27, 107, 66, 0.18), rgba(27, 107, 66, 0.3)), transparent 60%),
+    radial-gradient(1200px 600px at 10% -10%, light-dark(rgba(17, 73, 47, 0.18), rgba(17, 73, 47, 0.3)), transparent 60%),
     radial-gradient(900px 500px at 110% 110%, light-dark(rgba(18, 184, 134, 0.16), rgba(18, 184, 134, 0.2)), transparent 60%),
     light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
 }
