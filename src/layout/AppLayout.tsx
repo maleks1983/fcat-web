@@ -30,6 +30,7 @@ import {
 import { useAuth } from "../auth/auth";
 import { useLiveUpdates } from "../api/live";
 import { visibleItems } from "../navigation";
+import type { NavItem } from "../navigation";
 import { areaOf } from "../pages/admin/adminNav";
 import { ROLE_LABELS } from "../lib/labels";
 import classes from "./AppLayout.module.css";
@@ -43,8 +44,9 @@ function initials(name: string): string {
     .join("");
 }
 
-function isActive(path: string, pathname: string): boolean {
-  return path === "/" ? pathname === "/" : pathname.startsWith(path);
+function isActive(item: NavItem, pathname: string): boolean {
+  if (item.path === "/") return pathname === "/";
+  return [item.path, ...(item.also ?? [])].some((path) => pathname.startsWith(path));
 }
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -209,7 +211,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   end={item.path === "/"}
                   label={item.label}
                   leftSection={item.icon}
-                  active={isActive(item.path, pathname)}
+                  active={isActive(item, pathname)}
                   onClick={close}
                   className={classes.navLink}
                 />
@@ -240,7 +242,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 to={item.path}
                 end={item.path === "/"}
                 className={classes.tab}
-                data-active={isActive(item.path, pathname) || undefined}
+                data-active={isActive(item, pathname) || undefined}
                 onClick={close}
               >
                 {item.icon}
