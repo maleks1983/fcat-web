@@ -14,7 +14,7 @@ import {
 import { useForm } from '@mantine/form';
 import { IconAlertCircle, IconLock, IconPhone } from '@tabler/icons-react';
 import { ApiError } from '../api/client';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/auth';
 import classes from './LoginPage.module.css';
 
 export function LoginPage() {

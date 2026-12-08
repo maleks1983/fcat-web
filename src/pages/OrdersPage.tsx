@@ -35,8 +35,9 @@ import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
 import { ORDER_STATUS_LABELS, WORK_COLORS, toOptions, workLabel } from '../lib/labels';
 import { formatDate, toIsoDate } from '../lib/format';
 import { useAction, useDelete } from '../lib/mutations';
-import { CLOSED, OrderTiles, PeriodFilter, TrackLink, inGroup, inPeriod } from './orders/OrderFilters';
-import type { Group4, Period } from './orders/OrderFilters';
+import { OrderTiles, PeriodFilter, TrackLink } from './orders/OrderFilters';
+import { CLOSED, inGroup, inPeriod } from './orders/orderGroups';
+import type { Group4, Period } from './orders/orderGroups';
 
 const STATUS_OPTIONS = toOptions(ORDER_STATUS_LABELS);
 
@@ -53,11 +54,18 @@ export default function OrdersPage() {
   const [params, setParams] = useSearchParams();
 
   // /orders?client=<phone> (from the clients table) shows that client's orders, closed ones too.
+  // The state follows the link while rendering; the effect below only takes the link off the URL.
   const clientParam = params.get('client');
+  const [seenClientParam, setSeenClientParam] = useState<string | null>(null);
+  if (clientParam !== seenClientParam) {
+    setSeenClientParam(clientParam);
+    if (clientParam) {
+      setClient({ phone: clientParam, name: null });
+      setFilter('all');
+    }
+  }
   useEffect(() => {
     if (!clientParam) return;
-    setClient({ phone: clientParam, name: null });
-    setFilter('all');
     setParams((current) => {
       current.delete('client');
       return current;
@@ -67,11 +75,16 @@ export default function OrdersPage() {
   const [editing, setEditing] = useState<Order | 'new' | null>(null);
 
   // /orders?open=<id> (from the home page) opens that order's window once the list is loaded.
-  const openId = Number(params.get('open'));
+  const openId = Number(params.get('open')) || 0; // 0 also for a bad value (NaN never equals itself)
+  const openKey = orders.data ? openId : 0;
+  const [seenOpenKey, setSeenOpenKey] = useState(0);
+  if (openKey !== seenOpenKey) {
+    setSeenOpenKey(openKey);
+    const order = openKey ? orders.data?.find((o) => o.id === openKey) : undefined;
+    if (order) setEditing(order);
+  }
   useEffect(() => {
     if (!openId || !orders.data) return;
-    const order = orders.data.find((o) => o.id === openId);
-    if (order) setEditing(order);
     setParams((current) => {
       current.delete('open');
       return current;
@@ -117,7 +130,7 @@ export default function OrdersPage() {
   const updateField = useAction(
     async ({ order, key, value }: { order: Order; key: string; value: unknown }) => {
       const details = await ordersApi.get(order.id);
-      const dto: OrderUpdate = orderUpdateFrom(details, order.productId);
+      const dto: OrderUpdate = orderUpdateFrom(details);
       if (key === 'productId') dto.productId = idOrNull(value);
       else (dto as unknown as Record<string, unknown>)[key] = value;
       return ordersApi.update(order.id, dto);
@@ -598,7 +611,7 @@ function OrderEditForm({
         <Stack>
           <OrderBoxes orderId={order.id} />
           <OrderEditFields
-            initial={orderUpdateFrom(details.data, order.productId)}
+            initial={orderUpdateFrom(details.data)}
             order={order}
             products={products}
             onClose={onClose}

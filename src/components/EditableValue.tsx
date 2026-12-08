@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ActionIcon,
@@ -56,10 +56,6 @@ export function EditableValue({ value, display, editor, onSave, disabled }: Prop
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
 
-  useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
-
   const commit = async (next: unknown) => {
     if (savingRef.current) return;
     if (isSame(next, value)) {
@@ -107,7 +103,10 @@ export function EditableValue({ value, display, editor, onSave, disabled }: Prop
         data-disabled={disabled || undefined}
         onClick={(event) => {
           event.stopPropagation();
-          if (!disabled) setEditing(true);
+          if (disabled) return;
+          // The draft starts from the current value each time editing opens.
+          setDraft(value);
+          setEditing(true);
         }}
         title={disabled ? undefined : 'Натисніть, щоб змінити'}
       >

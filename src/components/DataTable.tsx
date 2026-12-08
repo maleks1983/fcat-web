@@ -81,6 +81,11 @@ interface Props<T> {
 
 const PAGE_SIZES = ['10', '25', '50', '100'];
 
+/** A column's value in a row: its own getter, else the row field of the same name. */
+function valueOf<T>(column: Column<T>, row: T): unknown {
+  return column.value ? column.value(row) : (row as Record<string, unknown>)[column.key];
+}
+
 export function DataTable<T>({
   rows,
   columns,
@@ -111,9 +116,6 @@ export function DataTable<T>({
   const [sort, setSort] = useState(initialSort ?? null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
-
-  const valueOf = (column: Column<T>, row: T): unknown =>
-    column.value ? column.value(row) : (row as Record<string, unknown>)[column.key];
 
   const filtered = useMemo(() => {
     const list = rows ?? [];

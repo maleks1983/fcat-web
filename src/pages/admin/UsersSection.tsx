@@ -25,7 +25,7 @@ import { RowActions } from '../../components/common';
 import { ROLE_LABELS, toOptions } from '../../lib/labels';
 import { personName } from '../../lib/format';
 import { useAction } from '../../lib/mutations';
-import { useAuth } from '../../auth/AuthContext';
+import { useAuth } from '../../auth/auth';
 import { confirmAction } from '../../lib/notify';
 
 const ROLE_OPTIONS = toOptions(ROLE_LABELS);
@@ -62,7 +62,7 @@ function toSave(user: User): UserSave {
   };
 }
 
-export const isActive = (user: User) => user.active !== false;
+const isActive = (user: User) => user.active !== false;
 
 function fullName(user: User) {
   return personName(user.lastName, user.firstName);

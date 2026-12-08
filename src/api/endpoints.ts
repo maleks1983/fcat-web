@@ -96,7 +96,7 @@ export const productsApi = {
   },
 };
 
-function firmwareForm(dto: Partial<FirmwareSave>): FormData {
+function firmwareForm(dto: FirmwareSave): FormData {
   const form = new FormData();
   for (const [key, value] of Object.entries(dto)) {
     if (value === null || value === undefined || value === '') continue;
@@ -109,7 +109,8 @@ function firmwareForm(dto: Partial<FirmwareSave>): FormData {
 export const firmwareApi = {
   list: () => api.get<Firmware[]>('/api/firmware'),
   create: (dto: FirmwareSave) => api.post<Firmware>('/api/firmware', firmwareForm(dto)),
-  update: (id: number, dto: Partial<FirmwareSave>) =>
+  /** The server overwrites every field (a missing one becomes empty): send the whole record. */
+  update: (id: number, dto: FirmwareSave) =>
     api.put<Firmware>(`/api/firmware/${id}`, firmwareForm(dto)),
   remove: (id: number) => api.delete(`/api/firmware/${id}`),
   download: (firmware: Firmware) =>
@@ -141,7 +142,12 @@ export const plansApi = {
 
 export const ordersApi = {
   list: () => api.get<Order[]>('/api/order-requests'),
-  get: (id: number) => api.get<OrderDetails>(`/api/order-requests/${id}`),
+  /** The server answers an unknown id with 200 and no body: turned into a 404 here. */
+  get: async (id: number) => {
+    const details = await api.get<OrderDetails | undefined>(`/api/order-requests/${id}`);
+    if (!details) throw new ApiError(404, 'Замовлення не знайдено');
+    return details;
+  },
   homeReworks: () => api.get<HomeRework[]>('/api/order-requests/home-reworks'),
   monthlyProductQuantities: () =>
     api.get<MonthlyProductQuantity[]>('/api/order-requests/monthly-product-quantities'),
@@ -150,18 +156,19 @@ export const ordersApi = {
   create: (dto: OrderCreate) => api.post<void>('/api/order-requests', dto),
   update: (id: number, dto: OrderUpdate) => api.patch<void>(`/api/order-requests/${id}`, dto),
   remove: (id: number) => api.delete(`/api/order-requests/${id}`),
-  /** A known client by phone, or null. */
+  /** A known client by phone, or null (the server answers an unknown phone with 204). */
   lookupClient: (phone: string) =>
     api
       .get<{ id: number; firstName: string | null; secondName: string | null; lastName: string | null; phone: string }>(
         '/api/clients/lookup',
         { phone },
       )
+      .then((client) => client ?? null)
       .catch(() => null),
 };
 
 /** Builds the full PATCH body of an order: the server overwrites every field. */
-export function orderUpdateFrom(details: OrderDetails, productId: number | null): OrderUpdate {
+export function orderUpdateFrom(details: OrderDetails): OrderUpdate {
   return {
     quantity: details.quantity,
     shipmentDate: details.shipmentDate,
@@ -170,7 +177,7 @@ export function orderUpdateFrom(details: OrderDetails, productId: number | null)
     returnShipmentDate: details.returnShipmentDate,
     trackingNumberOut: details.trackingNumberOut,
     description: details.description,
-    productId,
+    productId: details.productId,
     addressToDelivery: details.addressToDelivery,
     status: details.status,
     clientFirstName: details.client?.firstName ?? null,

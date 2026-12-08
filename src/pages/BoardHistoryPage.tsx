@@ -67,7 +67,7 @@ export default function BoardHistoryPage() {
     enabled: Boolean(bySerial),
   });
 
-  const items = history.data ?? [];
+  const items = useMemo(() => history.data ?? [], [history.data]);
   const selected = bySerial ? (items.find((item) => same(item.serialNumber, bySerial)) ?? items[0]) : undefined;
   const others = useMemo(
     () => (selected ? items.filter((item) => !same(item.serialNumber, selected.serialNumber)) : items),

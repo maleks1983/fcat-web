@@ -32,7 +32,7 @@ import {
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { boardsApi, keys, ordersApi, plansApi, shiftsApi } from '../api/endpoints';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/auth';
 import { StatCard } from '../components/common';
 import { EmptyState, Section } from '../components/Section';
 import { PlanOverview } from '../components/PlanOverview';

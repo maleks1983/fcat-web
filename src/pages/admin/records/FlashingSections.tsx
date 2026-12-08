@@ -4,7 +4,8 @@ import type { AdminBoxReport, AdminRegistration, AdminReplacement, AdminRework }
 import type { Column } from '../../../components/DataTable';
 import { formatDateTime } from '../../../lib/format';
 import { MCU_OPTIONS, mcuType } from '../../../lib/labels';
-import { RecordsSection, useFlasherOptions } from './RecordsSection';
+import { RecordsSection } from './RecordsSection';
+import { useFlasherOptions } from './useFlasherOptions';
 
 /** C011 or G030; the text the station wrote, when it is something else, stays visible on hover. */
 const mcu = (value: string | null | undefined) => {

@@ -27,7 +27,7 @@ import {
   IconWifi,
   IconWifiOff,
 } from "@tabler/icons-react";
-import { useAuth } from "../auth/AuthContext";
+import { useAuth } from "../auth/auth";
 import { useLiveUpdates } from "../api/live";
 import { visibleItems } from "../navigation";
 import { areaOf } from "../pages/admin/adminNav";

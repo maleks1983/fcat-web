@@ -182,7 +182,9 @@ export interface DatePlan {
   productName: string | null;
   firmwareId: number | null;
   firmwareName: string | null;
+  c0FirmwareId: number | null;
   c0FirmwareName: string | null;
+  g0FirmwareId: number | null;
   g0FirmwareName: string | null;
   middlePositionTest: boolean | null;
   caseViewUrl: string | null;
@@ -249,6 +251,9 @@ export interface OrderDetails {
   description: string | null;
   status: OrderStatus;
   addressToDelivery: string | null;
+  productId: number | null;
+  productName: string | null;
+  updatedAt: string | null;
   client: {
     id: number;
     firstName: string | null;
@@ -350,7 +355,7 @@ export interface FlashedSummary {
   name: string;
   firmware: string;
   quantity: number;
-  boxes?: FlashedBox[];
+  boxes: FlashedBox[];
 }
 
 export interface BoardOperation {

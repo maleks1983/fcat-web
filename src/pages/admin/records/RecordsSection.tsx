@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Group, Text } from '@mantine/core';
@@ -9,7 +9,6 @@ import { adminApi, keys } from '../../../api/endpoints';
 import type { AdminRecordKind } from '../../../api/types';
 import { DataTable } from '../../../components/DataTable';
 import type { Column } from '../../../components/DataTable';
-import type { Option } from '../../../components/EditableValue';
 import { RowActions } from '../../../components/common';
 import { loadFullPeriod } from '../../../lib/fullPeriod';
 import { useAction, useDelete } from '../../../lib/mutations';
@@ -105,20 +104,5 @@ export function RecordsSection<T extends { id: number }>({
         }
       />
     </>
-  );
-}
-
-/** People for a worker cell: those with a flasher number (the stations know workers by it). */
-export function useFlasherOptions(): Option[] {
-  const people = useQuery({ queryKey: ['admin', 'people'], queryFn: adminApi.people, staleTime: 60_000 });
-  return useMemo(
-    () =>
-      (people.data ?? [])
-        .filter((person) => person.flasherId != null)
-        .map((person) => ({
-          value: String(person.flasherId),
-          label: `${person.name} · №${person.flasherId}${person.active ? '' : ' (неактивний)'}`,
-        })),
-    [people.data],
   );
 }
