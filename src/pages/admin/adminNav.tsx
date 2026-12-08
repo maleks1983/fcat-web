@@ -74,15 +74,9 @@ export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
       },
     ],
   },
-  {
-    label: 'Звіти',
-    sections: [
-      { path: 'reports', label: 'Звіти', icon: <IconChartBar size={20} />, hint: 'Підсумки за місяць і вивантаження' },
-    ],
-  },
 ];
 
-/** Reference data an admin keeps: who works, for whom, on what. */
+/** Everything an admin needs for daily work: reference data (who works, for whom, on what) and reports. */
 export const REFERENCE_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
   {
     label: 'Довідники',
@@ -108,6 +102,12 @@ export const REFERENCE_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
       { path: 'operations', label: 'Операції', icon: <IconListCheck size={20} />, hint: 'Операції та нормативи часу' },
       { path: 'firmware', label: 'Прошивки', icon: <IconCpu size={20} />, hint: 'Файли прошивок і їхні налаштування' },
       { path: 'board-types', label: 'Типи плат', icon: <IconCircuitBattery size={20} />, hint: 'Типи плат і поля для парсингу тестових даних' },
+    ],
+  },
+  {
+    label: 'Звіти',
+    sections: [
+      { path: 'reports', label: 'Звіти', icon: <IconChartBar size={20} />, hint: 'Підсумки за місяць і вивантаження' },
     ],
   },
 ];

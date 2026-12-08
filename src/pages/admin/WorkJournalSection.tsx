@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ActionIcon, Badge, Button, Group, Modal, NumberInput, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { IconArrowBackUp, IconPlus } from '@tabler/icons-react';
+import { IconArrowBackUp, IconPlus, IconRefresh } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { adminApi, operationsApi } from '../../api/endpoints';
+import { adminApi, journalApi, operationsApi } from '../../api/endpoints';
 import type { AdminJournalEntry } from '../../api/types';
 import type { Column } from '../../components/DataTable';
 import type { Option } from '../../components/EditableValue';
@@ -44,6 +44,11 @@ export function WorkJournalSection() {
   const people = usePeopleOptions();
   const operations = useOperationOptions();
   const [adding, setAdding] = useState(false);
+
+  const sync = useAction(journalApi.sync, {
+    invalidate: INVALIDATE,
+    success: (result) => `Журнал перераховано, записів: ${result?.saved ?? 0}`,
+  });
 
   const reset = useAction((id: number) => adminApi.remove('work-journal', id), {
     invalidate: INVALIDATE,
@@ -118,9 +123,22 @@ export function WorkJournalSection() {
         initialFrom={dayjs().startOf('month').format('YYYY-MM-DD')}
         sortKey="date"
         toolbarExtra={
-          <Button size="sm" leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)}>
-            Додати
-          </Button>
+          <>
+            <Tooltip label="Перерахувати журнал із виконаних завдань, якщо в ньому чогось бракує. Записи «вручну» лишаються.">
+              <Button
+                size="sm"
+                variant="light"
+                leftSection={<IconRefresh size={16} />}
+                loading={sync.pending}
+                onClick={() => void sync.run(undefined).catch(() => undefined)}
+              >
+                Перерахувати
+              </Button>
+            </Tooltip>
+            <Button size="sm" leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)}>
+              Додати
+            </Button>
+          </>
         }
         rowActions={(row) =>
           row.manual ? (

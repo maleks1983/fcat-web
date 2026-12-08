@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Group, Loader, Modal, Progress, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core';
-import { IconFileSpreadsheet, IconRefresh } from '@tabler/icons-react';
-import { boardsApi, journalApi, keys, ordersApi } from '../../api/endpoints';
+import { IconFileSpreadsheet } from '@tabler/icons-react';
+import { boardsApi, keys, ordersApi } from '../../api/endpoints';
 import { formatNumber } from '../../lib/format';
-import { notifyError, notifySuccess } from '../../lib/notify';
+import { notifyError } from '../../lib/notify';
 
 export function ReportsSection() {
   const monthly = useQuery({
@@ -12,7 +12,6 @@ export function ReportsSection() {
     queryFn: ordersApi.monthlyProductQuantities,
   });
   const [exporting, setExporting] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [product, setProduct] = useState<string | null>(null);
 
   const rows = [...(monthly.data ?? [])].sort((a, b) => b.quantity - a.quantity);
@@ -92,32 +91,6 @@ export function ReportsSection() {
           </Group>
         </Card>
 
-        <Card withBorder padding="lg">
-          <Title order={4} mb={4}>
-            Журнал виконаної роботи
-          </Title>
-          <Text size="sm" c="dimmed" mb="md">
-            Перерахувати журнал із виконаних завдань, якщо в ньому чогось бракує.
-          </Text>
-          <Button
-            variant="light"
-            leftSection={<IconRefresh size={18} />}
-            loading={syncing}
-            onClick={async () => {
-              setSyncing(true);
-              try {
-                const result = await journalApi.sync();
-                notifySuccess(`Журнал оновлено, записів: ${result?.saved ?? 0}`);
-              } catch (error) {
-                notifyError(error);
-              } finally {
-                setSyncing(false);
-              }
-            }}
-          >
-            Синхронізувати журнал
-          </Button>
-        </Card>
       </Stack>
     </SimpleGrid>
     </>
