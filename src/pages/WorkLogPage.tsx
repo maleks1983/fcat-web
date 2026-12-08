@@ -105,7 +105,7 @@ function shiftState(shift: WorkShift | null) {
       </Text>
     );
   return shift.status === "IN_PROGRESS" ? (
-    <Badge color="blue" tt="none">
+    <Badge color="slate" tt="none">
       Зміна відкрита
     </Badge>
   ) : (

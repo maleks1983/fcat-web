@@ -26,7 +26,7 @@ const stateOf = (plan: DatePlan): Exclude<StateFilter, 'all'> =>
 function StateBadge({ plan }: { plan: DatePlan }) {
   const state = stateOf(plan);
   if (state === 'done') return <Badge color="green" variant="light" tt="none">Виконано</Badge>;
-  if (state === 'active') return <Badge color="blue" tt="none">В роботі</Badge>;
+  if (state === 'active') return <Badge color="slate" tt="none">В роботі</Badge>;
   return <Badge color="gray" variant="light" tt="none">Очікує</Badge>;
 }
 
@@ -108,7 +108,7 @@ export function PlanOverview({ plans }: { plans: DatePlan[] }) {
                         <Badge variant="light" color="gray" tt="none">очікує {group.waitingCount}</Badge>
                       )}
                       {group.activeCount > 0 && (
-                        <Badge variant="light" color="blue" tt="none">в роботі {group.activeCount}</Badge>
+                        <Badge variant="light" color="slate" tt="none">в роботі {group.activeCount}</Badge>
                       )}
                       {group.doneCount > 0 && (
                         <Badge variant="light" color="green" tt="none">готово {group.doneCount}</Badge>

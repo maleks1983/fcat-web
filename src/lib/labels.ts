@@ -26,15 +26,15 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
-  IN_PROGRESS: 'blue',
-  SHIPPED: 'indigo',
+  IN_PROGRESS: 'slate',
+  SHIPPED: 'slate',
   DELIVERED: 'teal',
   COMPLETED: 'green',
   CANCELLED: 'gray',
-  AWAITING_CALLBACK: 'yellow',
+  AWAITING_CALLBACK: 'red',
   AWAITING_FLASH: 'violet',
   AWAITING_DISASSEMBLY: 'orange',
-  AWAITING_TESTING: 'cyan',
+  AWAITING_TESTING: 'yellow',
   AWAITING_ASSEMBLY: 'grape',
   AWAITING_SHIPMENT: 'pink',
   RECEIVED: 'lime',
@@ -60,7 +60,7 @@ export const WORK_LABELS: Record<string, string> = {
 export const WORK_COLORS: Record<string, string> = {
   AWAITING_DISASSEMBLY: 'orange',
   AWAITING_FLASH: 'violet',
-  AWAITING_TESTING: 'cyan',
+  AWAITING_TESTING: 'yellow',
   AWAITING_ASSEMBLY: 'grape',
   AWAITING_SHIPMENT: 'pink',
 };

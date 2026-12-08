@@ -396,7 +396,7 @@ function PlanState({ plan }: { plan: DatePlan }) {
   const [label, color] = plan.completed
     ? [`Готово ${dayjs(plan.completedAt).format('DD.MM HH:mm')}`, 'teal']
     : plan.started
-      ? ['В роботі', 'blue']
+      ? ['В роботі', 'slate']
       : ['Очікує', 'dimmed'];
   return (
     <Text size="xs" c={color} style={{ flex: 'none', whiteSpace: 'nowrap' }}>

@@ -42,7 +42,7 @@ export function OrderStatusBadge({
   status: OrderStatus | string | null | undefined;
   active?: string | null;
 }) {
-  const color = active ? 'blue' : ORDER_STATUS_COLORS[status as OrderStatus] ?? 'gray';
+  const color = active ? 'slate' : ORDER_STATUS_COLORS[status as OrderStatus] ?? 'gray';
   return (
     <Badge color={color} variant={active ? 'filled' : 'light'} radius="sm" tt="none">
       {orderStatusLabel(status, active)}
@@ -93,7 +93,7 @@ export function StatCard({
   value,
   hint,
   icon,
-  color = 'blue',
+  color = 'slate',
 }: {
   label: string;
   value: ReactNode;

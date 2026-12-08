@@ -62,7 +62,7 @@ const idOrNull = (value: unknown) => (value === null || value === undefined || v
 
 function planState(plan: DatePlan) {
   if (plan.completed) return <Badge color="green" variant="light" tt="none">Виконано</Badge>;
-  if (plan.started) return <Badge color="blue" variant="filled" tt="none">В роботі</Badge>;
+  if (plan.started) return <Badge color="slate" variant="filled" tt="none">В роботі</Badge>;
   return <Badge color="gray" variant="light" tt="none">Очікує</Badge>;
 }
 
