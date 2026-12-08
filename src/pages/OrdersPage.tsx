@@ -223,8 +223,9 @@ export default function OrdersPage() {
       render: (o) => <OrderStatusBadge status={o.status} active={o.activeOperationStatus} />,
     },
     {
-      key: 'shipmentDate',
+      key: 'path',
       label: 'Шлях',
+      value: (o) => o.shipmentDate,
       searchable: false,
       render: (o) => <OrderPath order={o} />,
     },
