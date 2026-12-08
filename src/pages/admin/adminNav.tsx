@@ -9,6 +9,7 @@ import {
   IconCpu,
   IconCircuitBattery,
   IconCpu2,
+  IconDatabase,
   IconListCheck,
   IconNotebook,
   IconPackages,
@@ -27,6 +28,17 @@ export interface AdminNavItem {
 
 /** Sections of the admin panel (super admin only): direct edits of the tables. */
 export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
+  {
+    label: 'База даних',
+    sections: [
+      {
+        path: 'tables',
+        label: 'Усі таблиці',
+        icon: <IconDatabase size={20} />,
+        hint: 'Будь-яка таблиця бази як є: користувачі, клієнти, продукти, прошивки, плати… Правка напряму, без перевірок робочих розділів.',
+      },
+    ],
+  },
   {
     label: 'Виробництво',
     sections: [

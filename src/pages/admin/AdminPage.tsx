@@ -12,6 +12,7 @@ import { ShiftsSection } from './ShiftsSection';
 import { ReportsSection } from './ReportsSection';
 import { ClientsSection } from './ClientsSection';
 import { WorkJournalSection } from './WorkJournalSection';
+import { TablesSection } from './TablesSection';
 import {
   BoxReportsSection,
   RegistrationsSection,
@@ -22,6 +23,7 @@ import { ADMIN_AREA, sectionsOf } from './adminNav';
 import type { SectionArea } from './adminNav';
 
 const ELEMENTS: Record<string, ReactNode> = {
+  tables: <TablesSection />,
   plans: <PlansSection />,
   shifts: <ShiftsSection />,
   'work-journal': <WorkJournalSection />,

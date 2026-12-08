@@ -541,3 +541,32 @@ export interface AdminJournalEntry {
   manual: boolean;
   note: string | null;
 }
+
+/** A table of the database, as the super admin's raw table view lists it. */
+export interface DbTable {
+  name: string;
+  rows: number;
+}
+
+export interface DbColumn {
+  name: string;
+  /** PostgreSQL type name: int8, varchar, bool, timestamptz… */
+  type: string;
+  nullable: boolean;
+  primaryKey: boolean;
+  editable: boolean;
+  /** Table this column points to (foreign key), if any. */
+  references: string | null;
+}
+
+export interface DbRows {
+  table: string;
+  /** Columns that name a row; empty → the table is read-only. */
+  primaryKey: string[];
+  columns: DbColumn[];
+  /** Every value comes as text (or null). */
+  rows: Record<string, string | null>[];
+  total: number;
+  page: number;
+  size: number;
+}
