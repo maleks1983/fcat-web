@@ -12,6 +12,7 @@ import type {
   BoardTypeSave,
   BoardHistory,
   BoxBoard,
+  ClientType,
   DatePlan,
   DatePlanSave,
   Firmware,
@@ -174,7 +175,7 @@ export const ordersApi = {
   /** A known client by phone, or null (the server answers an unknown phone with 204). */
   lookupClient: (phone: string) =>
     api
-      .get<{ id: number; firstName: string | null; secondName: string | null; lastName: string | null; phone: string }>(
+      .get<{ id: number; firstName: string | null; secondName: string | null; lastName: string | null; phone: string; clientType: ClientType | null }>(
         '/api/clients/lookup',
         { phone },
       )
@@ -199,6 +200,9 @@ export function orderUpdateFrom(details: OrderDetails): OrderUpdate {
     clientLastName: details.client?.lastName ?? null,
     clientSecondName: details.client?.secondName ?? null,
     clientPhone: details.client?.phone ?? null,
+    clientType: details.client?.clientType ?? null,
+    contactName: details.contactName ?? '',
+    contactPhone: details.contactPhone ?? '',
   };
 }
 

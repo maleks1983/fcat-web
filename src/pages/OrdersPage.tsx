@@ -13,6 +13,7 @@ import {
   Modal,
   NumberInput,
   ScrollArea,
+  SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
@@ -28,7 +29,7 @@ import { IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { Link, useSearchParams } from 'react-router';
 import { keys, orderUpdateFrom, ordersApi, plansApi, productsApi } from '../api/endpoints';
-import type { DatePlan, Order, OrderStatus, OrderUpdate } from '../api/types';
+import type { ClientType, DatePlan, Order, OrderStatus, OrderUpdate } from '../api/types';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
@@ -40,6 +41,9 @@ import { CLOSED, inGroup, inPeriod } from './orders/orderGroups';
 import type { DateField, Group4, Period } from './orders/orderGroups';
 
 const STATUS_OPTIONS = toOptions(ORDER_STATUS_LABELS);
+
+const CLIENT_TYPE_LABELS: Record<ClientType, string> = { PERSON: 'Фізична особа', COMPANY: 'Юридична особа' };
+const CLIENT_TYPE_OPTIONS = toOptions(CLIENT_TYPE_LABELS);
 
 type Filter = 'active' | 'all' | OrderStatus;
 
@@ -155,6 +159,7 @@ export default function OrdersPage() {
       const details = await ordersApi.get(order.id);
       const dto: OrderUpdate = orderUpdateFrom(details);
       if (key === 'productId') dto.productId = idOrNull(value);
+      else if (key === 'contactName' || key === 'contactPhone') dto[key] = String(value ?? '').trim(); // '' clears
       else (dto as unknown as Record<string, unknown>)[key] = value;
       return ordersApi.update(order.id, dto);
     },
@@ -208,13 +213,18 @@ export default function OrdersPage() {
                 {o.clientPhone}
               </Text>
             )}
+            {(o.contactName || o.contactPhone) && (
+              <Text size="xs" c="dimmed">
+                Контакт: {[o.contactName, o.contactPhone].filter(Boolean).join(', ')}
+              </Text>
+            )}
           </Stack>
         ) : (
           <Text size="sm" c="dimmed">
             Не вказано
           </Text>
         ),
-      value: (o) => `${o.clientName ?? ''} ${o.clientPhone ?? ''}`,
+      value: (o) => `${o.clientName ?? ''} ${o.clientPhone ?? ''} ${o.contactName ?? ''} ${o.contactPhone ?? ''}`,
     },
     {
       key: 'status',
@@ -290,6 +300,16 @@ export default function OrdersPage() {
     },
     { key: 'clientOnly', label: "Ім'я клієнта", hidden: true, hideOnMobile: true, value: (o) => o.clientName },
     { key: 'clientPhone', label: 'Телефон клієнта', hidden: true, hideOnMobile: true },
+    {
+      key: 'clientType',
+      label: 'Тип клієнта',
+      hidden: true,
+      hideOnMobile: true,
+      value: (o) => (o.clientType ? CLIENT_TYPE_LABELS[o.clientType] : null),
+      render: (o) => (o.clientType ? CLIENT_TYPE_LABELS[o.clientType] : dash),
+    },
+    { key: 'contactName', label: 'Контактна особа', hidden: true, hideOnMobile: true, editor: { type: 'text' } },
+    { key: 'contactPhone', label: 'Телефон контактної особи', hidden: true, hideOnMobile: true, editor: { type: 'text' } },
     {
       key: 'activeOperationStatus',
       label: 'Зараз виконується',
@@ -557,7 +577,7 @@ function OrderPath({ order }: { order: Order }) {
 
 type Options = { value: string; label: string }[];
 
-function ClientFields({ form }: { form: { getInputProps: (path: string) => object; setFieldValue: (path: string, value: string) => void; values: { clientPhone: string } } }) {
+function ClientFields({ form }: { form: { getInputProps: (path: string) => object; setFieldValue: (path: string, value: string) => void; values: { clientPhone: string; clientType: string } } }) {
   const [looking, setLooking] = useState(false);
 
   // When a known phone is typed, fill in the client's name.
@@ -571,12 +591,14 @@ function ClientFields({ form }: { form: { getInputProps: (path: string) => objec
       form.setFieldValue('clientLastName', client.lastName ?? '');
       form.setFieldValue('clientFirstName', client.firstName ?? '');
       form.setFieldValue('clientSecondName', client.secondName ?? '');
+      if (client.clientType) form.setFieldValue('clientType', client.clientType);
     }
   };
 
   return (
     <>
       <Divider label="Клієнт" labelPosition="left" />
+      <SegmentedControl data={CLIENT_TYPE_OPTIONS} {...form.getInputProps('clientType')} />
       <TextInput
         label="Телефон"
         inputMode="tel"
@@ -589,6 +611,14 @@ function ClientFields({ form }: { form: { getInputProps: (path: string) => objec
         <TextInput label="Прізвище" {...form.getInputProps('clientLastName')} />
         <TextInput label="Ім'я" {...form.getInputProps('clientFirstName')} />
         <TextInput label="По батькові" {...form.getInputProps('clientSecondName')} />
+      </SimpleGrid>
+      <Divider label="Контактна особа" labelPosition="left" />
+      <Text size="xs" c="dimmed" mt={-8}>
+        Якщо посилку відправляє або забирає не сам замовник.
+      </Text>
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        <TextInput label="Ім'я" {...form.getInputProps('contactName')} />
+        <TextInput label="Телефон" inputMode="tel" placeholder="380…" {...form.getInputProps('contactPhone')} />
       </SimpleGrid>
     </>
   );
@@ -608,6 +638,9 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
       clientLastName: '',
       clientFirstName: '',
       clientSecondName: '',
+      clientType: 'PERSON' as string,
+      contactName: '',
+      contactPhone: '',
     },
     validate: {
       trackingNumberIn: (value) => (value ? null : 'Вкажіть номер ТТН'),
@@ -630,6 +663,9 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
               clientLastName: v.clientLastName || null,
               clientFirstName: v.clientFirstName || null,
               clientSecondName: v.clientSecondName || null,
+              clientType: v.clientType as ClientType,
+              contactName: v.contactName.trim() || null,
+              contactPhone: v.contactPhone.replace(/[\s()-]/g, '') || null,
             });
             onClose();
           } catch {
@@ -745,6 +781,9 @@ function OrderEditFields({
       clientLastName: initial.clientLastName ?? '',
       clientFirstName: initial.clientFirstName ?? '',
       clientSecondName: initial.clientSecondName ?? '',
+      clientType: (initial.clientType ?? 'PERSON') as string,
+      contactName: initial.contactName ?? '',
+      contactPhone: initial.contactPhone ?? '',
     },
   });
 
@@ -767,6 +806,9 @@ function OrderEditFields({
             clientLastName: v.clientLastName,
             clientFirstName: v.clientFirstName,
             clientSecondName: v.clientSecondName,
+            clientType: v.clientType as ClientType,
+            contactName: v.contactName.trim(),
+            contactPhone: v.contactPhone.replace(/[\s()-]/g, ''),
           });
           onClose();
         } catch {
