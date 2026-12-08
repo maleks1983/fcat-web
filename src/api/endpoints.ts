@@ -108,11 +108,15 @@ function firmwareForm(dto: FirmwareSave): FormData {
 
 export const firmwareApi = {
   list: () => api.get<Firmware[]>('/api/firmware'),
+  /** The library with archived firmware too. */
+  listWithArchived: () => api.get<Firmware[]>('/api/firmware?includeArchived=true'),
   create: (dto: FirmwareSave) => api.post<Firmware>('/api/firmware', firmwareForm(dto)),
   /** The server overwrites every field (a missing one becomes empty): send the whole record. */
   update: (id: number, dto: FirmwareSave) =>
     api.put<Firmware>(`/api/firmware/${id}`, firmwareForm(dto)),
-  remove: (id: number) => api.delete(`/api/firmware/${id}`),
+  /** Firmware is never deleted: boards flashed with it keep it. */
+  archive: (id: number) => api.delete(`/api/firmware/${id}`),
+  restore: (id: number) => api.post(`/api/firmware/${id}/restore`),
   download: (firmware: Firmware) =>
     downloadFile(`/api/firmware/${firmware.id}/download`, `${firmware.name || 'firmware'}.hex`),
 };

@@ -21,7 +21,7 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconDownload, IconFileUpload, IconPlus } from '@tabler/icons-react';
+import { IconArchive, IconArchiveOff, IconDownload, IconFileUpload, IconPlus } from '@tabler/icons-react';
 import { boardTypesApi, firmwareApi, keys } from '../../api/endpoints';
 import type { Firmware, FirmwareSave, McuType, WorkMode } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
@@ -30,8 +30,8 @@ import { RowActions } from '../../components/common';
 import { DurationInput } from '../../components/DurationInput';
 import { formatTimer } from '../../lib/format';
 import { MCU_LABELS, WORK_MODE_LABELS, toOptions } from '../../lib/labels';
-import { useAction, useDelete } from '../../lib/mutations';
-import { notifyError } from '../../lib/notify';
+import { useAction } from '../../lib/mutations';
+import { confirmAction, notifyError } from '../../lib/notify';
 import { boardFirmwareProfile, buildFcat2FirmwareName } from '../../lib/firmwareProfiles';
 
 const MCU_OPTIONS = toOptions(MCU_LABELS);
@@ -39,25 +39,56 @@ const MODE_OPTIONS = toOptions(WORK_MODE_LABELS);
 
 /** The backend replaces every field on update: always send the whole record. */
 function toSave(fw: Firmware): FirmwareSave {
-  const { id: _id, fileName: _file, dataChecksumSha256: _sum, ...rest } = fw;
+  const { id: _id, fileName: _file, dataChecksumSha256: _sum, archived: _archived, ...rest } = fw;
   return rest;
 }
 
 export function FirmwareSection() {
-  const query = useQuery({ queryKey: keys.firmware, queryFn: firmwareApi.list });
+  const [showArchived, setShowArchived] = useState(false);
+  const query = useQuery({
+    queryKey: showArchived ? [...keys.firmware, 'with-archived'] : keys.firmware,
+    queryFn: showArchived ? firmwareApi.listWithArchived : firmwareApi.list,
+  });
   const [editing, setEditing] = useState<Firmware | 'new' | null>(null);
 
   const update = useAction(
     ({ id, dto }: { id: number; dto: FirmwareSave }) => firmwareApi.update(id, dto),
     { invalidate: [keys.firmware, keys.products], success: 'Збережено' },
   );
-  const remove = useDelete(firmwareApi.remove, {
+  const archiveAction = useAction(firmwareApi.archive, {
     invalidate: [keys.firmware, keys.products],
-    what: 'прошивку',
+    success: 'Прошивку перенесено в архів',
   });
+  const restore = useAction(firmwareApi.restore, {
+    invalidate: [keys.firmware, keys.products],
+    success: 'Прошивку повернено в бібліотеку',
+  });
+  /** Firmware is never deleted: boards flashed with it keep it. */
+  const archive = async (fw: Firmware) => {
+    const confirmed = await confirmAction({
+      title: 'Перенести прошивку в архів?',
+      message: `«${fw.name}» зникне з бібліотеки, і нею більше не можна буде шити. Прошиті нею плати збережуть свою прошивку.`,
+      confirmLabel: 'В архів',
+    });
+    if (confirmed) await archiveAction.run(fw.id).catch(() => undefined);
+  };
 
   const columns: Column<Firmware>[] = [
-    { key: 'name', label: 'Назва', editor: { type: 'text' } },
+    {
+      key: 'name',
+      label: 'Назва',
+      editor: { type: 'text' },
+      render: (fw) => (
+        <Group gap={6} wrap="nowrap">
+          <Text size="sm">{fw.name}</Text>
+          {fw.archived && (
+            <Badge size="xs" color="gray" variant="light">
+              Архів
+            </Badge>
+          )}
+        </Group>
+      ),
+    },
     { key: 'boardTypeName', label: 'Тип плати', render: (fw) => fw.boardTypeName || '—', hideOnMobile: true },
     {
       key: 'mcuType',
@@ -130,7 +161,7 @@ export function FirmwareSection() {
           update.run({ id: fw.id, dto: { ...toSave(fw), [key]: value } }).then(() => undefined)
         }
         rowActions={(fw) => (
-          <RowActions onEdit={() => setEditing(fw)} onDelete={() => remove(fw.id, fw.name)}>
+          <RowActions onEdit={fw.archived ? undefined : () => setEditing(fw)}>
             <Tooltip label="Завантажити .hex">
               <ActionIcon
                 variant="subtle"
@@ -141,12 +172,36 @@ export function FirmwareSection() {
                 <IconDownload size={18} />
               </ActionIcon>
             </Tooltip>
+            {fw.archived ? (
+              <Tooltip label="Повернути в бібліотеку">
+                <ActionIcon
+                  variant="subtle"
+                  onClick={() => restore.run(fw.id).catch(() => undefined)}
+                  aria-label="Повернути в бібліотеку"
+                >
+                  <IconArchiveOff size={18} />
+                </ActionIcon>
+              </Tooltip>
+            ) : (
+              <Tooltip label="В архів">
+                <ActionIcon variant="subtle" color="orange" onClick={() => archive(fw)} aria-label="В архів">
+                  <IconArchive size={18} />
+                </ActionIcon>
+              </Tooltip>
+            )}
           </RowActions>
         )}
         toolbar={
-          <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
-            Додати прошивку
-          </Button>
+          <Group>
+            <Switch
+              label="Показати архів"
+              checked={showArchived}
+              onChange={(event) => setShowArchived(event.currentTarget.checked)}
+            />
+            <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
+              Додати прошивку
+            </Button>
+          </Group>
         }
       />
       {editing && (
@@ -299,15 +354,21 @@ export function FirmwareForm({ firmware, onClose }: { firmware: Firmware | null;
     >
       <form onSubmit={submit}>
         <Stack>
-          <FileInput
-            label={firmware ? 'Замінити файл' : 'Файл прошивки'}
-            withAsterisk={!firmware}
-            placeholder={firmware?.fileName ?? 'Оберіть .hex файл'}
-            leftSection={<IconFileUpload size={16} />}
-            accept=".hex,.bin"
-            clearable
-            {...form.getInputProps('file')}
-          />
+          {firmware?.dataChecksumSha256 ? (
+            <Text size="xs" c="dimmed">
+              Файл змінити не можна, бо ним уже могли прошити плати. Новий файл додайте як нову прошивку.
+            </Text>
+          ) : (
+            <FileInput
+              label="Файл прошивки"
+              withAsterisk={!firmware}
+              placeholder={firmware?.fileName ?? 'Оберіть .hex файл'}
+              leftSection={<IconFileUpload size={16} />}
+              accept=".hex,.bin"
+              clearable
+              {...form.getInputProps('file')}
+            />
+          )}
           {firmware?.dataChecksumSha256 && (
             <Text size="xs" c="dimmed">
               SHA-256: <Code>{firmware.dataChecksumSha256}</Code>
