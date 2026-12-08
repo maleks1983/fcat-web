@@ -1,4 +1,5 @@
 import { api, ApiError, downloadFile } from './client';
+import { isoDate } from '../lib/format';
 import type {
   AdminClient,
   AdminPage,
@@ -145,7 +146,17 @@ export const plansApi = {
 };
 
 export const ordersApi = {
-  list: () => api.get<Order[]>('/api/order-requests'),
+  /** The list sends its dates as "08.12.2026": turned into ISO here, like every other date. */
+  list: () =>
+    api.get<Order[]>('/api/order-requests').then((orders = []) =>
+      orders.map((order) => ({
+        ...order,
+        shipmentDate: isoDate(order.shipmentDate),
+        receivedDate: isoDate(order.receivedDate),
+        startWorkDate: isoDate(order.startWorkDate),
+        returnShipmentDate: isoDate(order.returnShipmentDate),
+      })),
+    ),
   /** The server answers an unknown id with 200 and no body: turned into a 404 here. */
   get: async (id: number) => {
     const details = await api.get<OrderDetails | undefined>(`/api/order-requests/${id}`);
