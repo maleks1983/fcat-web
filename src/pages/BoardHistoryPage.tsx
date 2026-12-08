@@ -195,7 +195,7 @@ function BoardCard({ board, onOpenOrder }: { board: BoardHistory; onOpenOrder: (
         <Info label="Мікроконтролер" value={mcuType(board.mcuName) ?? board.mcuName} />
         <Info label="Станція" value={board.stationName} />
         <Info label="Прошито" value={formatDateTime(board.flashedAt)} />
-        <Info label="Коробка" value={board.boxId} />
+        <Info label="Коробка" value={board.boxId ?? board.boxNumber} />
         <Info label="Тип" value={board.registrationType === 'REWORK' ? 'Переробка' : 'Нова плата'} />
       </SimpleGrid>
 

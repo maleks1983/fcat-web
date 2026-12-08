@@ -376,7 +376,10 @@ export interface BoardHistory {
   serialNumber: string;
   registrationType: string | null;
   datePlanId: number | null;
+  /** Rework box: the box number of the task. */
   boxId: number | null;
+  /** Flasher box the board is packed in (production boards). */
+  boxNumber?: number | null;
   firmwareName: string | null;
   firmwarePath: string | null;
   firmwareChecksumSha256: string | null;
