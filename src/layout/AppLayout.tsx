@@ -29,7 +29,7 @@ import {
 } from "@tabler/icons-react";
 import { useAuth } from "../auth/auth";
 import { useLiveUpdates } from "../api/live";
-import { visibleItems } from "../navigation";
+import { isGroup, visibleEntries, visibleItems } from "../navigation";
 import type { NavItem } from "../navigation";
 import { areaOf } from "../pages/admin/adminNav";
 import { ROLE_LABELS } from "../lib/labels";
@@ -58,6 +58,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { setColorScheme } = useMantineColorScheme();
   const scheme = useComputedColorScheme("light");
 
+  const entries = visibleEntries(hasRole);
   const items = visibleItems(hasRole);
   // In the admin panel or the reference data the left panel is that area's menu, with a way back.
   const pathArea = areaOf(pathname);
@@ -203,19 +204,38 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Stack>
           ) : (
             <Stack gap={4}>
-              {items.map((item) => (
-                <NavLink
-                  key={item.path}
-                  component={RouterNavLink}
-                  to={item.path}
-                  end={item.path === "/"}
-                  label={item.label}
-                  leftSection={item.icon}
-                  active={isActive(item, pathname)}
-                  onClick={close}
-                  className={classes.navLink}
-                />
-              ))}
+              {entries.map((entry) => {
+                const link = (item: NavItem) => (
+                  <NavLink
+                    key={item.path}
+                    component={RouterNavLink}
+                    to={item.path}
+                    end={item.path === "/"}
+                    label={item.label}
+                    leftSection={item.icon}
+                    active={isActive(item, pathname)}
+                    onClick={close}
+                    className={classes.navLink}
+                  />
+                );
+                if (!isGroup(entry)) return link(entry);
+                // A section (Продакшн, Кастомізація): its pages under it, unfolded.
+                return (
+                  <NavLink
+                    key={entry.label}
+                    label={entry.label}
+                    leftSection={entry.icon}
+                    defaultOpened
+                    childrenOffset={14}
+                    className={classes.navLink}
+                    fw={700}
+                  >
+                    <Stack gap={2} mt={2}>
+                      {entry.items.map(link)}
+                    </Stack>
+                  </NavLink>
+                );
+              })}
             </Stack>
           )}
         </AppShell.Section>
