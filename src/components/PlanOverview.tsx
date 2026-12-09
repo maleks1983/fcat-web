@@ -1,15 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  Accordion,
-  Badge,
-  Button,
-  Group,
-  Progress,
-  SegmentedControl,
-  Stack,
-  Table,
-  Text,
-} from '@mantine/core';
+import { Accordion, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text } from '@mantine/core';
 import type { DatePlan } from '../api/types';
 import { RowActions, WorkBadge } from './common';
 import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
@@ -30,10 +20,34 @@ function StateBadge({ plan }: { plan: DatePlan }) {
   return <Badge color="gray" variant="light" tt="none">Очікує</Badge>;
 }
 
+/** Rework tasks are grouped by the client's parcel (order), production tasks by product. */
+const groupKey = (plan: DatePlan) =>
+  plan.rework ? `parcel:${plan.orderRequestId}` : `product:${plan.productId ?? plan.productName ?? '—'}`;
+
+const workOrder = (status: string | null) => {
+  const index = WORK_ORDER.indexOf(status ?? '');
+  return index < 0 ? 99 : index;
+};
+
+interface Group {
+  key: string;
+  rework: boolean;
+  /** Parcel number (rework) or product name (production). */
+  title: string;
+  productName: string | null;
+  items: DatePlan[];
+  total: number;
+  done: number;
+  active: number;
+  waitingCount: number;
+  activeCount: number;
+  doneCount: number;
+}
+
 /**
- * The day's plan for the admin: one block per kind of work with its progress, the tasks
- * inside it as a compact table. Workers take the tasks; with onEdit/onDelete the admin can
- * also change or remove one from its row.
+ * The admin's task list: one block per parcel (rework) or product (production) with its
+ * progress, the tasks inside it as a compact table. Workers take the tasks; with
+ * onEdit/onDelete the admin can also change or remove one from its row.
  */
 export function PlanOverview({
   plans,
@@ -42,7 +56,7 @@ export function PlanOverview({
   onDelete,
 }: {
   plans: DatePlan[];
-  /** The day shown: tasks planned earlier and still unfinished are marked as carried over. */
+  /** The day shown: tasks planned for another day are marked with their date. */
   day?: string;
   onEdit?: (plan: DatePlan) => void;
   onDelete?: (plan: DatePlan) => void;
@@ -50,31 +64,37 @@ export function PlanOverview({
   const withActions = Boolean(onEdit || onDelete);
   const [filter, setFilter] = useState<StateFilter>('all');
 
-  const groups = useMemo(() => {
+  const groups = useMemo<Group[]>(() => {
     const map = new Map<string, DatePlan[]>();
-    for (const plan of plans) {
-      const key = plan.status ?? 'OTHER';
-      map.set(key, [...(map.get(key) ?? []), plan]);
-    }
+    for (const plan of plans) map.set(groupKey(plan), [...(map.get(groupKey(plan)) ?? []), plan]);
     return [...map.entries()]
-      .sort(([a], [b]) => order(a) - order(b))
-      .map(([status, items]) => {
+      .map(([key, all]) => {
+        const first = all[0];
         const qty = (p: DatePlan) => p.actualQuantity ?? p.quantity ?? 0;
-        const total = items.reduce((sum, p) => sum + (p.quantity ?? 0), 0);
-        const done = items.filter((p) => p.completed).reduce((sum, p) => sum + qty(p), 0);
-        const active = items.filter((p) => p.started && !p.completed).reduce((sum, p) => sum + (p.quantity ?? 0), 0);
+        const items = all
+          .filter((p) => filter === 'all' || stateOf(p) === filter)
+          .sort((a, b) => workOrder(a.status) - workOrder(b.status) || a.planDate.localeCompare(b.planDate) || a.id - b.id);
         return {
-          status,
-          items: items.filter((p) => filter === 'all' || stateOf(p) === filter),
-          all: items,
-          total,
-          done,
-          active,
-          waitingCount: items.filter((p) => stateOf(p) === 'waiting').length,
-          activeCount: items.filter((p) => stateOf(p) === 'active').length,
-          doneCount: items.filter((p) => stateOf(p) === 'done').length,
+          key,
+          rework: Boolean(first.rework),
+          title: first.rework
+            ? `Посилка №${first.trackingNumberIn ?? first.orderRequestId}`
+            : first.productName ?? 'Без продукту',
+          productName: first.productName,
+          items,
+          total: all.reduce((sum, p) => sum + (p.quantity ?? 0), 0),
+          done: all.filter((p) => p.completed).reduce((sum, p) => sum + qty(p), 0),
+          active: all.filter((p) => p.started && !p.completed).reduce((sum, p) => sum + (p.quantity ?? 0), 0),
+          waitingCount: all.filter((p) => stateOf(p) === 'waiting').length,
+          activeCount: all.filter((p) => stateOf(p) === 'active').length,
+          doneCount: all.filter((p) => stateOf(p) === 'done').length,
         };
-      });
+      })
+      .sort((a, b) =>
+        // Groups with work left come first; then by parcel number or product name.
+        Number(a.waitingCount + a.activeCount === 0) - Number(b.waitingCount + b.activeCount === 0) ||
+        a.title.localeCompare(b.title, 'uk', { numeric: true }),
+      );
   }, [plans, filter]);
 
   const [expanded, setExpanded] = useState<string[]>([]);
@@ -94,69 +114,57 @@ export function PlanOverview({
         w={{ base: '100%', sm: 'auto' }}
         style={{ alignSelf: 'flex-start' }}
       />
-      <Accordion
-        multiple
-        variant="separated"
-        radius="lg"
-        value={expanded}
-        onChange={setExpanded}
-        chevronPosition="right"
-      >
-        {groups.map((group) => {
-          const color = WORK_COLORS[group.status] ?? 'gray';
-          const rows = showAll[group.status] ? group.items : group.items.slice(0, ROWS_PER_GROUP);
-          return (
-            <Accordion.Item key={group.status} value={group.status}>
-              <Accordion.Control>
-                <Stack gap={6}>
-                  <Group justify="space-between" wrap="wrap" gap="xs">
-                    <Group gap="xs">
-                      <WorkBadge status={group.status} />
-                      <Text fw={700}>
-                        {group.done} / {group.total} шт
-                      </Text>
+      <Accordion multiple variant="separated" radius="lg" value={expanded} onChange={setExpanded} chevronPosition="right">
+        {groups
+          .filter((group) => group.items.length > 0)
+          .map((group) => {
+            const color = group.rework ? 'orange' : (WORK_COLORS[group.items[0]?.status ?? ''] ?? 'brand');
+            const rows = showAll[group.key] ? group.items : group.items.slice(0, ROWS_PER_GROUP);
+            return (
+              <Accordion.Item key={group.key} value={group.key}>
+                <Accordion.Control>
+                  <Stack gap={6}>
+                    <Group justify="space-between" wrap="wrap" gap="xs">
+                      <Group gap="xs">
+                        <Text fw={700}>{group.title}</Text>
+                        {group.rework && group.productName && (
+                          <Text size="sm" c="dimmed">
+                            {group.productName}
+                          </Text>
+                        )}
+                        <Text fw={700}>
+                          · {group.done} / {group.total} шт
+                        </Text>
+                      </Group>
+                      <Group gap={6}>
+                        {group.waitingCount > 0 && (
+                          <Badge variant="light" color="gray" tt="none">очікує {group.waitingCount}</Badge>
+                        )}
+                        {group.activeCount > 0 && (
+                          <Badge variant="light" color="slate" tt="none">в роботі {group.activeCount}</Badge>
+                        )}
+                        {group.doneCount > 0 && (
+                          <Badge variant="light" color="green" tt="none">готово {group.doneCount}</Badge>
+                        )}
+                      </Group>
                     </Group>
-                    <Group gap={6}>
-                      {group.waitingCount > 0 && (
-                        <Badge variant="light" color="gray" tt="none">очікує {group.waitingCount}</Badge>
-                      )}
-                      {group.activeCount > 0 && (
-                        <Badge variant="light" color="slate" tt="none">в роботі {group.activeCount}</Badge>
-                      )}
-                      {group.doneCount > 0 && (
-                        <Badge variant="light" color="green" tt="none">готово {group.doneCount}</Badge>
-                      )}
-                    </Group>
-                  </Group>
-                  <Progress.Root size="md" radius="xl">
-                    <Progress.Section value={pct(group.done, group.total)} color={color} />
-                    <Progress.Section value={pct(group.active, group.total)} color={color} style={{ opacity: 0.35 }} />
-                  </Progress.Root>
-                </Stack>
-              </Accordion.Control>
-              <Accordion.Panel>
-                {group.items.length === 0 ? (
-                  <Text c="dimmed" size="sm">
-                    Немає завдань з таким станом
-                  </Text>
-                ) : (
+                    <Progress.Root size="md" radius="xl">
+                      <Progress.Section value={pct(group.done, group.total)} color={color} />
+                      <Progress.Section value={pct(group.active, group.total)} color={color} style={{ opacity: 0.35 }} />
+                    </Progress.Root>
+                  </Stack>
+                </Accordion.Control>
+                <Accordion.Panel>
                   <Table.ScrollContainer minWidth={0}>
                     <Table verticalSpacing={6} highlightOnHover className="fit-table" data-scroll>
                       <Table.Tbody>
                         {rows.map((plan) => (
                           <Table.Tr key={plan.id}>
                             <Table.Td>
-                              <Text size="sm" fw={500}>
-                                {plan.productName}
-                              </Text>
-                              {day && plan.planDate < day && (
+                              {plan.status ? <WorkBadge status={plan.status} /> : <Text size="sm">Виробництво</Text>}
+                              {day && plan.planDate !== day && (
                                 <Text size="xs" c="dimmed">
-                                  перенесено з {formatDate(plan.planDate)}
-                                </Text>
-                              )}
-                              {plan.rework && (
-                                <Text size="xs" c="orange">
-                                  переробка №{plan.trackingNumberIn ?? plan.orderRequestId}
+                                  план на {formatDate(plan.planDate)}
                                 </Text>
                               )}
                             </Table.Td>
@@ -191,29 +199,23 @@ export function PlanOverview({
                       </Table.Tbody>
                     </Table>
                   </Table.ScrollContainer>
-                )}
-                {group.items.length > ROWS_PER_GROUP && (
-                  <Button
-                    variant="subtle"
-                    size="xs"
-                    mt="xs"
-                    onClick={() => setShowAll((value) => ({ ...value, [group.status]: !value[group.status] }))}
-                  >
-                    {showAll[group.status] ? 'Згорнути' : `Показати всі (${group.items.length})`}
-                  </Button>
-                )}
-              </Accordion.Panel>
-            </Accordion.Item>
-          );
-        })}
+                  {group.items.length > ROWS_PER_GROUP && (
+                    <Button
+                      variant="subtle"
+                      size="xs"
+                      mt="xs"
+                      onClick={() => setShowAll((value) => ({ ...value, [group.key]: !value[group.key] }))}
+                    >
+                      {showAll[group.key] ? 'Згорнути' : `Показати всі (${group.items.length})`}
+                    </Button>
+                  )}
+                </Accordion.Panel>
+              </Accordion.Item>
+            );
+          })}
       </Accordion>
     </Stack>
   );
-}
-
-function order(status: string): number {
-  const index = WORK_ORDER.indexOf(status);
-  return index < 0 ? 99 : index;
 }
 
 function pct(part: number, total: number): number {

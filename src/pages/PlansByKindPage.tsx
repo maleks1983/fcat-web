@@ -15,13 +15,13 @@ import { today } from '../lib/format';
 const KINDS = {
   production: {
     title: 'Завдання виробництва',
-    description: 'Нові плати: що на день заплановано виготовити й прошити',
-    empty: 'На цей день немає завдань виробництва',
+    description: 'Нові плати: усі незавершені завдання й виконані за обраний день, за продуктами',
+    empty: 'Немає незавершених завдань виробництва',
   },
   customization: {
     title: 'Завдання переробки',
-    description: 'Плати клієнтів: переробка й перепрошивка за замовленнями',
-    empty: 'На цей день немає завдань переробки',
+    description: 'Плати клієнтів: усі незавершені завдання й виконані за обраний день, за посилками',
+    empty: 'Немає незавершених завдань переробки',
   },
 };
 
@@ -51,7 +51,7 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
               valueFormat="DD.MM.YYYY"
               leftSection={<IconCalendar size={16} />}
               w={160}
-              aria-label="День"
+              aria-label="Виконані за день"
             />
             <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
               Створити завдання
