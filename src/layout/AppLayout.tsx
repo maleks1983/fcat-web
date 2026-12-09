@@ -32,7 +32,6 @@ import { useLiveUpdates } from "../api/live";
 import { isGroup, visibleEntries, visibleItems } from "../navigation";
 import type { NavItem } from "../navigation";
 import { areaOf } from "../pages/admin/adminNav";
-import { ROLE_LABELS } from "../lib/labels";
 import classes from "./AppLayout.module.css";
 
 function initials(name: string): string {
@@ -132,16 +131,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     <Avatar color="brand" radius="xl" size={34}>
                       {initials(user?.fullName ?? "")}
                     </Avatar>
-                    <Stack gap={0} visibleFrom="md" style={{ lineHeight: 1.1 }}>
-                      <Text size="sm" fw={600} lineClamp={1}>
-                        {user?.fullName}
-                      </Text>
-                      <Text size="xs" c="dimmed" lineClamp={1}>
-                        {user?.roles
-                          .map((role) => ROLE_LABELS[role] ?? role)
-                          .join(", ")}
-                      </Text>
-                    </Stack>
+                    <Text size="sm" fw={600} lineClamp={1} visibleFrom="md">
+                      {user?.fullName}
+                    </Text>
                   </Group>
                 </UnstyledButton>
               </Menu.Target>
