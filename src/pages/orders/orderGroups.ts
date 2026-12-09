@@ -1,6 +1,7 @@
 // Which orders fall into the tiles and the date period above the orders table.
 import dayjs from 'dayjs';
 import type { Order, OrderStatus } from '../../api/types';
+import { parseDate } from '../../lib/format';
 
 export const CLOSED: OrderStatus[] = ['COMPLETED', 'CANCELLED', 'DELIVERED'];
 const DONE: OrderStatus[] = ['COMPLETED', 'SHIPPED', 'DELIVERED'];
@@ -16,7 +17,7 @@ export const inGroup: Record<Group4, (order: Order) => boolean> = {
   month: (o) => {
     if (!DONE.includes(o.status)) return false;
     const date = o.returnShipmentDate ?? o.startWorkDate;
-    return Boolean(date) && dayjs(date).isSame(dayjs(), 'month');
+    return Boolean(parseDate(date)?.isSame(dayjs(), 'month'));
   },
 };
 

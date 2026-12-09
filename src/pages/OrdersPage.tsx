@@ -13,6 +13,7 @@ import {
   Modal,
   NumberInput,
   ScrollArea,
+  SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
@@ -28,20 +29,46 @@ import { IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { Link, useSearchParams } from 'react-router';
 import { keys, orderUpdateFrom, ordersApi, plansApi, productsApi } from '../api/endpoints';
-import type { DatePlan, Order, OrderStatus, OrderUpdate } from '../api/types';
+import type { ClientType, DatePlan, Order, OrderStatus, OrderUpdate } from '../api/types';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
 import { ORDER_STATUS_LABELS, WORK_COLORS, toOptions, workLabel } from '../lib/labels';
-import { formatDate, toIsoDate } from '../lib/format';
+import { formatAs, formatDate, parseDate, toDateValue, toIsoDate } from '../lib/format';
 import { useAction, useDelete } from '../lib/mutations';
 import { OrderTiles, PeriodFilter, TrackLink } from './orders/OrderFilters';
 import { CLOSED, inGroup, inPeriod } from './orders/orderGroups';
-import type { Group4, Period } from './orders/orderGroups';
+import type { DateField, Group4, Period } from './orders/orderGroups';
 
 const STATUS_OPTIONS = toOptions(ORDER_STATUS_LABELS);
 
+const CLIENT_TYPE_LABELS: Record<ClientType, string> = { PERSON: 'Фізична особа', COMPANY: 'Юридична особа' };
+const CLIENT_TYPE_OPTIONS = toOptions(CLIENT_TYPE_LABELS);
+
 type Filter = 'active' | 'all' | OrderStatus;
+
+/** The order's own dates, each also available as a column of its own. */
+const DATE_COLUMNS: [DateField, string][] = [
+  ['shipmentDate', 'Відправлено нам'],
+  ['receivedDate', 'Отримано'],
+  ['startWorkDate', 'Початок роботи'],
+  ['returnShipmentDate', 'Відправлено клієнту'],
+];
+
+const dash = (
+  <Text size="sm" c="dimmed" span>
+    —
+  </Text>
+);
+
+const mono = (value: number | null) =>
+  value === null ? (
+    dash
+  ) : (
+    <Text size="sm" ff="monospace" span>
+      {value}
+    </Text>
+  );
 
 const idOrNull = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number(value));
 
@@ -132,6 +159,7 @@ export default function OrdersPage() {
       const details = await ordersApi.get(order.id);
       const dto: OrderUpdate = orderUpdateFrom(details);
       if (key === 'productId') dto.productId = idOrNull(value);
+      else if (key === 'contactName' || key === 'contactPhone') dto[key] = String(value ?? '').trim(); // '' clears
       else (dto as unknown as Record<string, unknown>)[key] = value;
       return ordersApi.update(order.id, dto);
     },
@@ -185,13 +213,18 @@ export default function OrdersPage() {
                 {o.clientPhone}
               </Text>
             )}
+            {(o.contactName || o.contactPhone) && (
+              <Text size="xs" c="dimmed">
+                Контакт: {[o.contactName, o.contactPhone].filter(Boolean).join(', ')}
+              </Text>
+            )}
           </Stack>
         ) : (
           <Text size="sm" c="dimmed">
             Не вказано
           </Text>
         ),
-      value: (o) => `${o.clientName ?? ''} ${o.clientPhone ?? ''}`,
+      value: (o) => `${o.clientName ?? ''} ${o.clientPhone ?? ''} ${o.contactName ?? ''} ${o.contactPhone ?? ''}`,
     },
     {
       key: 'status',
@@ -200,8 +233,9 @@ export default function OrdersPage() {
       render: (o) => <OrderStatusBadge status={o.status} active={o.activeOperationStatus} />,
     },
     {
-      key: 'shipmentDate',
+      key: 'path',
       label: 'Шлях',
+      value: (o) => o.shipmentDate,
       searchable: false,
       render: (o) => <OrderPath order={o} />,
     },
@@ -223,6 +257,77 @@ export default function OrdersPage() {
           </Text>
         ),
     },
+    // Every other field of the order, one per column: off until switched on in the "Колонки" menu.
+    { key: 'id', label: 'ID', hidden: true, hideOnMobile: true, render: (o) => mono(o.id) },
+    {
+      key: 'ttnIn',
+      label: 'ТТН вхідна',
+      hidden: true,
+      hideOnMobile: true,
+      value: (o) => o.trackingNumberIn,
+      render: (o) => (
+        <Group gap={2} wrap="nowrap">
+          {mono(o.trackingNumberIn)}
+          <TrackLink ttn={o.trackingNumberIn} />
+        </Group>
+      ),
+    },
+    {
+      key: 'productId',
+      label: 'Продукт',
+      hidden: true,
+      hideOnMobile: true,
+      value: (o) => o.productId,
+      sortable: false,
+      editor: { type: 'select', options: productOptions, clearable: true },
+      render: (o) => o.productName ?? dash,
+    },
+    { key: 'quantity', label: 'Кількість', align: 'right', hidden: true, hideOnMobile: true, editor: { type: 'number', min: 1 } },
+    {
+      key: 'description',
+      label: 'Опис',
+      hidden: true,
+      hideOnMobile: true,
+      editor: { type: 'textarea' },
+      render: (o) =>
+        o.description ? (
+          <Text size="sm" lineClamp={2} maw={260} title={o.description}>
+            {o.description}
+          </Text>
+        ) : (
+          dash
+        ),
+    },
+    { key: 'clientOnly', label: "Ім'я клієнта", hidden: true, hideOnMobile: true, value: (o) => o.clientName },
+    { key: 'clientPhone', label: 'Телефон клієнта', hidden: true, hideOnMobile: true },
+    {
+      key: 'clientType',
+      label: 'Тип клієнта',
+      hidden: true,
+      hideOnMobile: true,
+      value: (o) => (o.clientType ? CLIENT_TYPE_LABELS[o.clientType] : null),
+      render: (o) => (o.clientType ? CLIENT_TYPE_LABELS[o.clientType] : dash),
+    },
+    { key: 'contactName', label: 'Контактна особа', hidden: true, hideOnMobile: true, editor: { type: 'text' } },
+    { key: 'contactPhone', label: 'Телефон контактної особи', hidden: true, hideOnMobile: true, editor: { type: 'text' } },
+    {
+      key: 'activeOperationStatus',
+      label: 'Зараз виконується',
+      hidden: true,
+      hideOnMobile: true,
+      render: (o) => (o.activeOperationStatus ? workLabel(o.activeOperationStatus) : dash),
+    },
+    ...DATE_COLUMNS.map(
+      ([key, label]): Column<Order> => ({
+        key,
+        label,
+        hidden: true,
+        hideOnMobile: true,
+        searchable: false,
+        editor: { type: 'date', clearable: key !== 'shipmentDate' && key !== 'receivedDate' },
+        render: (o) => (o[key] ? formatDate(o[key]) : dash),
+      }),
+    ),
   ];
 
   const chips: { value: Filter; label: string; count?: number }[] = [
@@ -394,7 +499,7 @@ function OrderBoxes({ orderId }: { orderId: number }) {
 function PlanState({ plan }: { plan: DatePlan }) {
   const amount = plan.actualQuantity ?? plan.quantity;
   const [label, color] = plan.completed
-    ? [`Готово ${dayjs(plan.completedAt).format('DD.MM HH:mm')}`, 'teal']
+    ? [`Готово ${formatAs(plan.completedAt, 'DD.MM HH:mm', '')}`.trim(), 'teal']
     : plan.started
       ? ['В роботі', 'blue']
       : ['Очікує', 'dimmed'];
@@ -450,7 +555,7 @@ function OrderPath({ order }: { order: Order }) {
     <Group gap={6} wrap="nowrap">
       {PATH_STEPS.map((step, index) => {
         const value = order[step.key];
-        const date = value ? dayjs(value) : null;
+        const date = parseDate(value);
         return (
           <Group key={step.key} gap={6} wrap="nowrap">
             {index > 0 && (
@@ -472,7 +577,7 @@ function OrderPath({ order }: { order: Order }) {
 
 type Options = { value: string; label: string }[];
 
-function ClientFields({ form }: { form: { getInputProps: (path: string) => object; setFieldValue: (path: string, value: string) => void; values: { clientPhone: string } } }) {
+function ClientFields({ form }: { form: { getInputProps: (path: string) => object; setFieldValue: (path: string, value: string) => void; values: { clientPhone: string; clientType: string } } }) {
   const [looking, setLooking] = useState(false);
 
   // When a known phone is typed, fill in the client's name.
@@ -486,12 +591,14 @@ function ClientFields({ form }: { form: { getInputProps: (path: string) => objec
       form.setFieldValue('clientLastName', client.lastName ?? '');
       form.setFieldValue('clientFirstName', client.firstName ?? '');
       form.setFieldValue('clientSecondName', client.secondName ?? '');
+      if (client.clientType) form.setFieldValue('clientType', client.clientType);
     }
   };
 
   return (
     <>
       <Divider label="Клієнт" labelPosition="left" />
+      <SegmentedControl data={CLIENT_TYPE_OPTIONS} {...form.getInputProps('clientType')} />
       <TextInput
         label="Телефон"
         inputMode="tel"
@@ -504,6 +611,14 @@ function ClientFields({ form }: { form: { getInputProps: (path: string) => objec
         <TextInput label="Прізвище" {...form.getInputProps('clientLastName')} />
         <TextInput label="Ім'я" {...form.getInputProps('clientFirstName')} />
         <TextInput label="По батькові" {...form.getInputProps('clientSecondName')} />
+      </SimpleGrid>
+      <Divider label="Контактна особа" labelPosition="left" />
+      <Text size="xs" c="dimmed" mt={-8}>
+        Якщо посилку відправляє або забирає не сам замовник.
+      </Text>
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        <TextInput label="Ім'я" {...form.getInputProps('contactName')} />
+        <TextInput label="Телефон" inputMode="tel" placeholder="380…" {...form.getInputProps('contactPhone')} />
       </SimpleGrid>
     </>
   );
@@ -523,6 +638,9 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
       clientLastName: '',
       clientFirstName: '',
       clientSecondName: '',
+      clientType: 'PERSON' as string,
+      contactName: '',
+      contactPhone: '',
     },
     validate: {
       trackingNumberIn: (value) => (value ? null : 'Вкажіть номер ТТН'),
@@ -545,6 +663,9 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
               clientLastName: v.clientLastName || null,
               clientFirstName: v.clientFirstName || null,
               clientSecondName: v.clientSecondName || null,
+              clientType: v.clientType as ClientType,
+              contactName: v.contactName.trim() || null,
+              contactPhone: v.contactPhone.replace(/[\s()-]/g, '') || null,
             });
             onClose();
           } catch {
@@ -623,7 +744,7 @@ function OrderEditForm({
   );
 }
 
-const dateOrNull = (value: string | null) => (value ? dayjs(value).toDate() : null);
+const dateOrNull = (value: string | null) => toDateValue(value);
 
 function OrderEditFields({
   initial,
@@ -660,6 +781,9 @@ function OrderEditFields({
       clientLastName: initial.clientLastName ?? '',
       clientFirstName: initial.clientFirstName ?? '',
       clientSecondName: initial.clientSecondName ?? '',
+      clientType: (initial.clientType ?? 'PERSON') as string,
+      contactName: initial.contactName ?? '',
+      contactPhone: initial.contactPhone ?? '',
     },
   });
 
@@ -682,6 +806,9 @@ function OrderEditFields({
             clientLastName: v.clientLastName,
             clientFirstName: v.clientFirstName,
             clientSecondName: v.clientSecondName,
+            clientType: v.clientType as ClientType,
+            contactName: v.contactName.trim(),
+            contactPhone: v.contactPhone.replace(/[\s()-]/g, ''),
           });
           onClose();
         } catch {

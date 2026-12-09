@@ -186,7 +186,7 @@ export function DataTable<T>({
                   </ActionIcon>
                 </Tooltip>
               </Menu.Target>
-              <Menu.Dropdown>
+              <Menu.Dropdown mah="70vh" style={{ overflowY: 'auto' }}>
                 <Menu.Label>Показувати колонки</Menu.Label>
                 {columns
                   .filter((column) => !column.hideOnDesktop)
@@ -199,6 +199,19 @@ export function DataTable<T>({
                       {column.label}
                     </Menu.Item>
                   ))}
+                <Menu.Divider />
+                <Menu.Item
+                  onClick={() =>
+                    setShown(
+                      Object.fromEntries(
+                        columns.filter((column) => !column.hideOnDesktop).map((column) => [column.key, true]),
+                      ),
+                    )
+                  }
+                >
+                  Показати всі
+                </Menu.Item>
+                <Menu.Item onClick={() => setShown({})}>Як було спочатку</Menu.Item>
               </Menu.Dropdown>
             </Menu>
           )}

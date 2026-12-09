@@ -14,7 +14,7 @@ import {
 import { IconPlayerPlay, IconPlayerStop } from "@tabler/icons-react";
 import { keys, operationsApi, shiftsApi } from "../../api/endpoints";
 import type { WorkShift } from "../../api/types";
-import { formatDuration, formatTime } from "../../lib/format";
+import { formatDuration, formatTime, parseDate } from "../../lib/format";
 import { useAction } from "../../lib/mutations";
 
 const INVALIDATE = [["shifts"], ["journal"]];
@@ -114,7 +114,7 @@ function CloseShiftModal({
   // The modal mounts when it is opened, so this is the moment of opening.
   const [openedAt] = useState(() => Date.now());
   const elapsed = shift.startedAt
-    ? Math.max(0, (openedAt - new Date(shift.startedAt).getTime()) / 1000)
+    ? Math.max(0, (openedAt - (parseDate(shift.startedAt)?.valueOf() ?? openedAt)) / 1000)
     : null;
 
   return (

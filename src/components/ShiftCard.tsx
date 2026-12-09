@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Group, Skeleton, Stack, Text, ThemeIcon } from '@mantine/core';
 import { IconClockPlay, IconClockStop } from '@tabler/icons-react';
-import dayjs from 'dayjs';
 import { keys, shiftsApi } from '../api/endpoints';
 import { confirmAction } from '../lib/notify';
-import { formatTime } from '../lib/format';
+import { formatTime, parseDate } from '../lib/format';
 import { useAction } from '../lib/mutations';
 
 function useNow(intervalMs: number) {
@@ -38,7 +37,7 @@ export function ShiftCard() {
   if (shift.isLoading) return <Skeleton height={96} radius="lg" />;
 
   const active = shift.data;
-  const elapsed = active?.startedAt ? (now - dayjs(active.startedAt).valueOf()) / 1000 : 0;
+  const elapsed = active?.startedAt ? (now - (parseDate(active.startedAt)?.valueOf() ?? now)) / 1000 : 0;
 
   return (
     <Card withBorder radius="lg" padding="md">

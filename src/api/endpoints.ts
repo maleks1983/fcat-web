@@ -1,4 +1,5 @@
 import { api, ApiError, downloadFile } from './client';
+import { isoDate } from '../lib/format';
 import type {
   DbRows,
   DbTable,
@@ -13,6 +14,7 @@ import type {
   BoardTypeSave,
   BoardHistory,
   BoxBoard,
+  ClientType,
   DatePlan,
   DatePlanSave,
   Firmware,
@@ -147,7 +149,17 @@ export const plansApi = {
 };
 
 export const ordersApi = {
-  list: () => api.get<Order[]>('/api/order-requests'),
+  /** The list sends its dates as "08.12.2026": turned into ISO here, like every other date. */
+  list: () =>
+    api.get<Order[]>('/api/order-requests').then((orders = []) =>
+      orders.map((order) => ({
+        ...order,
+        shipmentDate: isoDate(order.shipmentDate),
+        receivedDate: isoDate(order.receivedDate),
+        startWorkDate: isoDate(order.startWorkDate),
+        returnShipmentDate: isoDate(order.returnShipmentDate),
+      })),
+    ),
   /** The server answers an unknown id with 200 and no body: turned into a 404 here. */
   get: async (id: number) => {
     const details = await api.get<OrderDetails | undefined>(`/api/order-requests/${id}`);
@@ -165,7 +177,7 @@ export const ordersApi = {
   /** A known client by phone, or null (the server answers an unknown phone with 204). */
   lookupClient: (phone: string) =>
     api
-      .get<{ id: number; firstName: string | null; secondName: string | null; lastName: string | null; phone: string }>(
+      .get<{ id: number; firstName: string | null; secondName: string | null; lastName: string | null; phone: string; clientType: ClientType | null }>(
         '/api/clients/lookup',
         { phone },
       )
@@ -190,6 +202,9 @@ export function orderUpdateFrom(details: OrderDetails): OrderUpdate {
     clientLastName: details.client?.lastName ?? null,
     clientSecondName: details.client?.secondName ?? null,
     clientPhone: details.client?.phone ?? null,
+    clientType: details.client?.clientType ?? null,
+    contactName: details.contactName ?? '',
+    contactPhone: details.contactPhone ?? '',
   };
 }
 

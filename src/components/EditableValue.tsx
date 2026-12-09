@@ -17,6 +17,7 @@ import {
 import { DateInput, DateTimePicker } from '@mantine/dates';
 import { IconCheck, IconPencil, IconX } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { toDateValue } from '../lib/format';
 import { DurationInput } from './DurationInput';
 import classes from './EditableValue.module.css';
 
@@ -221,7 +222,7 @@ export function EditableValue({ value, display, editor, onSave, disabled }: Prop
         <DateInput
           {...common}
           valueFormat="DD.MM.YYYY"
-          value={draft ? dayjs(String(draft)).toDate() : null}
+          value={toDateValue(draft)}
           clearable={editor.clearable ?? true}
           popoverProps={{ withinPortal: true }}
           onChange={(next) => void commit(next ? dayjs(next).format('YYYY-MM-DD') : null)}
@@ -235,7 +236,7 @@ export function EditableValue({ value, display, editor, onSave, disabled }: Prop
           {...common}
           valueFormat="DD.MM.YYYY HH:mm"
           withSeconds={false}
-          value={draft ? dayjs(String(draft)).toDate() : null}
+          value={toDateValue(draft)}
           clearable={editor.clearable}
           popoverProps={{ withinPortal: true }}
           onChange={(next) => setDraft(next ? dayjs(next).format('YYYY-MM-DDTHH:mm:ss') : null)}

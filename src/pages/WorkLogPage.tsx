@@ -38,6 +38,7 @@ import type { Column } from "../components/DataTable";
 import { PageHeader, RowActions } from "../components/common";
 import { EmptyState } from "../components/Section";
 import {
+  formatDateTime,
   formatDuration,
   formatNumber,
   formatTime,
@@ -490,7 +491,7 @@ function NormativeTab({
                     tt="none"
                     leftSection={<IconLock size={12} />}
                   >
-                    Закрито {dayjs(closedAt).format("DD.MM.YYYY HH:mm")}
+                    Закрито {formatDateTime(closedAt)}
                   </Badge>
                 </Tooltip>
               ) : (

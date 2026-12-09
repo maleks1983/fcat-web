@@ -229,6 +229,11 @@ export interface Order {
   trackingNumberOut: number | null;
   clientPhone: string | null;
   clientName: string | null;
+  /** Фізична чи юридична особа. */
+  clientType: ClientType | null;
+  /** Who to talk to about the parcel, when the sender is not the customer. */
+  contactName: string | null;
+  contactPhone: string | null;
   shipmentDate: string | null;
   receivedDate: string | null;
   startWorkDate: string | null;
@@ -253,6 +258,8 @@ export interface OrderDetails {
   description: string | null;
   status: OrderStatus;
   addressToDelivery: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
   productId: number | null;
   productName: string | null;
   updatedAt: string | null;
@@ -262,8 +269,11 @@ export interface OrderDetails {
     secondName: string | null;
     lastName: string | null;
     phone: string | null;
+    clientType: ClientType | null;
   } | null;
 }
+
+export type ClientType = 'PERSON' | 'COMPANY';
 
 export interface OrderCreate {
   trackingNumberIn: number | null;
@@ -275,6 +285,9 @@ export interface OrderCreate {
   clientLastName: string | null;
   clientSecondName: string | null;
   clientPhone: string | null;
+  clientType: ClientType | null;
+  contactName: string | null;
+  contactPhone: string | null;
 }
 
 /** PATCH /api/order-requests/{id} replaces every field: always send the whole order. */
@@ -293,6 +306,10 @@ export interface OrderUpdate {
   clientLastName: string | null;
   clientSecondName: string | null;
   clientPhone: string | null;
+  clientType: ClientType | null;
+  /** Empty clears it; the old UI sends null, which keeps the stored value. */
+  contactName: string | null;
+  contactPhone: string | null;
 }
 
 export interface HomeRework {
