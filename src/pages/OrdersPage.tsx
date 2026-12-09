@@ -52,11 +52,11 @@ const CLIENT_TYPE_OPTIONS = toOptions(CLIENT_TYPE_LABELS);
 type Filter = 'active' | 'all' | OrderStatus;
 
 /** The order's own dates, each also available as a column of its own. */
-const DATE_COLUMNS: [DateField, string][] = [
-  ['shipmentDate', 'Відправлено нам'],
-  ['receivedDate', 'Отримано'],
-  ['startWorkDate', 'Початок роботи'],
-  ['returnShipmentDate', 'Відправлено клієнту'],
+const DATE_COLUMNS: [DateField, string, boolean][] = [
+  ['shipmentDate', 'Відправлено нам', false],
+  ['receivedDate', 'Отримано', true],
+  ['startWorkDate', 'Початок роботи', false],
+  ['returnShipmentDate', 'Відправлено клієнту', false],
 ];
 
 const dash = (
@@ -171,36 +171,64 @@ export default function OrdersPage() {
   );
   const remove = useDelete(ordersApi.remove, { invalidate: [keys.orders], what: 'замовлення' });
 
-  // Five columns: what was ordered, who ordered it, where it is, when it moved, how it went back.
-  // Status and the outgoing waybill change most often, so they are edited in place; the rest in the form.
+  // One field per column, with a header that says what it is. The most used ones are on;
+  // the rest are switched on in the "Колонки" menu, and the columns can be dragged into any order.
+  // Status, product, quantity, comment, dates and the outgoing waybill are edited in place.
   const columns: Column<Order>[] = [
     {
       key: 'trackingNumberIn',
-      label: 'Замовлення',
-      hideOnMobile: true, // the waybill is the card title, the product has its own row there
+      label: 'ТТН вхідна',
+      hideOnMobile: true, // the waybill is the card title on phones
       render: (o) => (
-        <Stack gap={2} maw={300} align="flex-start">
-          <Group gap={2} wrap="nowrap">
-            <OrderLink order={o} onOpen={setEditing} />
-            <TrackLink ttn={o.trackingNumberIn} />
-          </Group>
-          <OrderWhat order={o} />
-        </Stack>
+        <Group gap={2} wrap="nowrap">
+          <OrderLink order={o} onOpen={setEditing} />
+          <TrackLink ttn={o.trackingNumberIn} />
+        </Group>
       ),
     },
     {
-      key: 'product',
+      key: 'productId',
       label: 'Продукт',
-      hideOnDesktop: true,
-      value: (o) => `${o.productName ?? ''} ${o.description ?? ''}`,
-      render: (o) => <OrderWhat order={o} />,
+      value: (o) => o.productId,
+      sortable: false,
+      editor: { type: 'select', options: productOptions, clearable: true },
+      render: (o) =>
+        o.productName ? (
+          <Text size="sm" fw={600} maw={160}>
+            {o.productName}
+          </Text>
+        ) : (
+          <Text size="sm" c="dimmed">
+            не вказано
+          </Text>
+        ),
+    },
+    {
+      key: 'quantity',
+      label: 'К-сть',
+      align: 'right',
+      editor: { type: 'number', min: 1 },
+      render: (o) =>
+        o.quantity != null ? (
+          <Text size="sm" fw={700}>
+            {o.quantity} шт
+          </Text>
+        ) : (
+          dash
+        ),
+    },
+    {
+      key: 'description',
+      label: 'Коментар',
+      editor: { type: 'textarea' },
+      render: (o) => (o.description ? <Comment text={o.description} maw={220} /> : dash),
     },
     {
       key: 'clientName',
       label: 'Клієнт',
       render: (o) =>
         o.clientName || o.clientPhone ? (
-          <Stack gap={0}>
+          <Stack gap={0} maw={180}>
             <Anchor
               component="button"
               type="button"
@@ -236,13 +264,17 @@ export default function OrdersPage() {
       editor: { type: 'select', options: STATUS_OPTIONS },
       render: (o) => <OrderStatusBadge status={o.status} active={o.activeOperationStatus} />,
     },
-    {
-      key: 'path',
-      label: 'Шлях',
-      value: (o) => o.shipmentDate,
-      searchable: false,
-      render: (o) => <OrderPath order={o} />,
-    },
+    ...DATE_COLUMNS.map(
+      ([key, label, shown]): Column<Order> => ({
+        key,
+        label,
+        hidden: !shown,
+        hideOnMobile: !shown,
+        searchable: false,
+        editor: { type: 'date', clearable: key !== 'shipmentDate' && key !== 'receivedDate' },
+        render: (o) => (o[key] ? <ShortDate value={o[key]} /> : dash),
+      }),
+    ),
     {
       key: 'trackingNumberOut',
       label: 'ТТН вихідна',
@@ -256,45 +288,20 @@ export default function OrdersPage() {
             <TrackLink ttn={o.trackingNumberOut} />
           </Group>
         ) : (
-          <Text size="sm" c="dimmed">
-            —
-          </Text>
+          dash
         ),
     },
-    // Every other field of the order, one per column: off until switched on in the "Колонки" menu.
+    // Off until switched on in the "Колонки" menu.
+    {
+      key: 'path',
+      label: 'Шлях (нам → отримано → клієнту)',
+      hidden: true,
+      hideOnMobile: true,
+      value: (o) => o.shipmentDate,
+      searchable: false,
+      render: (o) => <OrderPath order={o} />,
+    },
     { key: 'id', label: 'ID', hidden: true, hideOnMobile: true, render: (o) => mono(o.id) },
-    {
-      key: 'ttnIn',
-      label: 'ТТН вхідна',
-      hidden: true,
-      hideOnMobile: true,
-      value: (o) => o.trackingNumberIn,
-      render: (o) => (
-        <Group gap={2} wrap="nowrap">
-          {mono(o.trackingNumberIn)}
-          <TrackLink ttn={o.trackingNumberIn} />
-        </Group>
-      ),
-    },
-    {
-      key: 'productId',
-      label: 'Продукт',
-      hidden: true,
-      hideOnMobile: true,
-      value: (o) => o.productId,
-      sortable: false,
-      editor: { type: 'select', options: productOptions, clearable: true },
-      render: (o) => o.productName ?? dash,
-    },
-    { key: 'quantity', label: 'Кількість', align: 'right', hidden: true, hideOnMobile: true, editor: { type: 'number', min: 1 } },
-    {
-      key: 'description',
-      label: 'Коментар',
-      hidden: true,
-      hideOnMobile: true,
-      editor: { type: 'textarea' },
-      render: (o) => (o.description ? <Comment text={o.description} maw={300} /> : dash),
-    },
     { key: 'clientOnly', label: "Ім'я клієнта", hidden: true, hideOnMobile: true, value: (o) => o.clientName },
     { key: 'clientPhone', label: 'Телефон клієнта', hidden: true, hideOnMobile: true },
     {
@@ -314,17 +321,6 @@ export default function OrdersPage() {
       hideOnMobile: true,
       render: (o) => (o.activeOperationStatus ? workLabel(o.activeOperationStatus) : dash),
     },
-    ...DATE_COLUMNS.map(
-      ([key, label]): Column<Order> => ({
-        key,
-        label,
-        hidden: true,
-        hideOnMobile: true,
-        searchable: false,
-        editor: { type: 'date', clearable: key !== 'shipmentDate' && key !== 'receivedDate' },
-        render: (o) => (o[key] ? formatDate(o[key]) : dash),
-      }),
-    ),
   ];
 
   const chips: { value: Filter; label: string; count?: number }[] = [
@@ -371,7 +367,7 @@ export default function OrdersPage() {
         error={orders.error}
         columns={columns}
         rowKey={(o) => o.id}
-        tableId="orders"
+        tableId="orders-v2"
         cardTitle={(o) => <OrderLink order={o} onOpen={setEditing} />}
         initialSort={{ key: 'trackingNumberIn', direction: 'desc' }}
         searchPlaceholder="ТТН, клієнт, телефон, продукт"
@@ -513,25 +509,14 @@ function PlanState({ plan }: { plan: DatePlan }) {
   );
 }
 
-/** Product × quantity, and the note under it. */
-function OrderWhat({ order }: { order: Order }) {
+/** "08.12", with the year only when it is not this one; the full date on hover. */
+function ShortDate({ value }: { value: string }) {
+  const date = parseDate(value);
+  if (!date) return <Text size="sm">{value}</Text>;
   return (
-    <>
-      <Text size="sm">
-        {order.productName ?? (
-          <Text span c="dimmed">
-            Продукт не вказано
-          </Text>
-        )}
-        {order.quantity != null && (
-          <Text span c="dimmed">
-            {' '}
-            × {order.quantity}
-          </Text>
-        )}
-      </Text>
-      {order.description && <Comment text={order.description} maw={300} />}
-    </>
+    <Text size="sm" title={date.format('DD.MM.YYYY')} style={{ fontVariantNumeric: 'tabular-nums' }}>
+      {date.format(date.year() === dayjs().year() ? 'DD.MM' : 'DD.MM.YY')}
+    </Text>
   );
 }
 

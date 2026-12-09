@@ -65,6 +65,22 @@
   font-size: var(--mantine-font-size-sm);
 }
 
+.draggable {
+  cursor: grab;
+
+  &[data-dragging] {
+    opacity: 0.4;
+  }
+
+  &[data-drop='before'] {
+    box-shadow: inset 3px 0 0 var(--mantine-color-brand-6);
+  }
+
+  &[data-drop='after'] {
+    box-shadow: inset -3px 0 0 var(--mantine-color-brand-6);
+  }
+}
+
 .sortIdle {
   opacity: 0.35;
 }
