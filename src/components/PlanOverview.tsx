@@ -13,7 +13,7 @@ import {
 import type { DatePlan } from '../api/types';
 import { RowActions, WorkBadge } from './common';
 import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
-import { formatTime } from '../lib/format';
+import { formatDate, formatTime } from '../lib/format';
 
 type StateFilter = 'all' | 'waiting' | 'active' | 'done';
 
@@ -37,10 +37,13 @@ function StateBadge({ plan }: { plan: DatePlan }) {
  */
 export function PlanOverview({
   plans,
+  day,
   onEdit,
   onDelete,
 }: {
   plans: DatePlan[];
+  /** The day shown: tasks planned earlier and still unfinished are marked as carried over. */
+  day?: string;
   onEdit?: (plan: DatePlan) => void;
   onDelete?: (plan: DatePlan) => void;
 }) {
@@ -146,6 +149,11 @@ export function PlanOverview({
                               <Text size="sm" fw={500}>
                                 {plan.productName}
                               </Text>
+                              {day && plan.planDate < day && (
+                                <Text size="xs" c="dimmed">
+                                  перенесено з {formatDate(plan.planDate)}
+                                </Text>
+                              )}
                               {plan.rework && (
                                 <Text size="xs" c="orange">
                                   переробка №{plan.trackingNumberIn ?? plan.orderRequestId}

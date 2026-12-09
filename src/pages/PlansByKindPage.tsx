@@ -30,7 +30,7 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
   const text = KINDS[kind];
   const [date, setDate] = useState<string | null>(today());
   const day = date ?? today();
-  const plans = useQuery({ queryKey: keys.plans('date', day), queryFn: () => plansApi.list({ date: day }) });
+  const plans = useQuery({ queryKey: keys.plans('day', day), queryFn: () => plansApi.list({ day }) });
   const rework = kind === 'customization';
   const list = (plans.data ?? []).filter((plan) => Boolean(plan.rework) === rework);
   const [editing, setEditing] = useState<DatePlan | 'new' | null>(null);
@@ -62,7 +62,7 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
       {plans.isLoading ? (
         <Skeleton height={240} radius="lg" />
       ) : list.length ? (
-        <PlanOverview plans={list} onEdit={setEditing} onDelete={removePlan} />
+        <PlanOverview plans={list} day={day} onEdit={setEditing} onDelete={removePlan} />
       ) : (
         <EmptyState icon={<IconCalendarOff size={32} stroke={1.5} />} text={text.empty} />
       )}

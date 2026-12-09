@@ -133,7 +133,11 @@ export const boardTypesApi = {
 };
 
 export const plansApi = {
-  list: (params: { date?: string; orderRequestIds?: number[]; completedOn?: string } = {}) =>
+  /**
+   * date = a worker's queue (not yet taken, planned up to that day); day = the admin's view of a
+   * day (every task planned for it in any state, plus earlier unfinished ones).
+   */
+  list: (params: { date?: string; day?: string; orderRequestIds?: number[]; completedOn?: string } = {}) =>
     api.get<DatePlan[]>('/api/date-plans', params),
   myActive: () => api.get<DatePlan[]>('/api/date-plans/my-active'),
   myCompleted: (date: string) => api.get<DatePlan[]>('/api/date-plans/my-completed', { date }),
