@@ -1,16 +1,30 @@
 import type { ReactNode } from 'react';
 import { Badge, Card, Center, Group, Stack, Text, Title } from '@mantine/core';
 
-export function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+export function Section({
+  title,
+  count,
+  action,
+  children,
+}: {
+  title: string;
+  count?: number;
+  /** Shown at the right of the title, e.g. a link to the full page. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <Stack gap="sm">
-      <Group gap="xs">
-        <Title order={4}>{title}</Title>
-        {count !== undefined && (
-          <Badge variant="light" color="gray" circle={count < 10}>
-            {count}
-          </Badge>
-        )}
+      <Group gap="xs" justify="space-between">
+        <Group gap="xs">
+          <Title order={4}>{title}</Title>
+          {count !== undefined && (
+            <Badge variant="light" color="gray" circle={count < 10}>
+              {count}
+            </Badge>
+          )}
+        </Group>
+        {action}
       </Group>
       {children}
     </Stack>

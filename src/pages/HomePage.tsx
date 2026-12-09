@@ -110,6 +110,8 @@ function WorkerHome() {
     () => (todayPlans.data ?? []).filter((plan) => !plan.started && !plan.completed),
     [todayPlans.data],
   );
+  const availableProduction = available.filter((plan) => !plan.rework);
+  const availableRework = available.filter((plan) => plan.rework);
   // A worker does one task at a time: other tasks stay hidden until the current one is closed.
   const busy = (myActive.data?.length ?? 0) > 0;
   useNewTaskAlert(todayPlans.data ? available : undefined, !busy && !myActive.isLoading);
@@ -167,18 +169,31 @@ function WorkerHome() {
           </Group>
         </Card>
       ) : (
-      <Section title="Доступні завдання" count={todayPlans.data ? available.length : undefined}>
-        {todayPlans.isLoading || myActive.isLoading ? (
+      todayPlans.isLoading || myActive.isLoading ? (
+        <Section title="Доступні завдання">
           <Skeleton height={220} radius="lg" />
-        ) : available.length ? (
-          <TaskList plans={available} canTake />
-        ) : (
+        </Section>
+      ) : available.length ? (
+        <>
+          {availableProduction.length > 0 && (
+            <Section title="Продакшн: доступні завдання" count={availableProduction.length}>
+              <TaskList plans={availableProduction} canTake />
+            </Section>
+          )}
+          {availableRework.length > 0 && (
+            <Section title="Переробка: доступні завдання" count={availableRework.length}>
+              <TaskList plans={availableRework} canTake />
+            </Section>
+          )}
+        </>
+      ) : (
+        <Section title="Доступні завдання" count={0}>
           <EmptyState
             icon={<IconMoodSmile size={32} stroke={1.4} color="var(--mantine-color-dimmed)" />}
             text="Вільних завдань зараз немає. Ми повідомимо, щойно з'являться нові."
           />
-        )}
-      </Section>
+        </Section>
+      )
       )}
 
       {hasRole('WAREHOUSE_KEEPER') && (
@@ -323,15 +338,54 @@ function ShiftListModal({ rows, onClose }: { rows: ShiftRow[]; onClose: () => vo
   );
 }
 
+/** One process's tasks of the day on the admin home, with a link to its full page. */
+function DayPlanSection({
+  title,
+  to,
+  plans,
+  day,
+  loading,
+  empty,
+}: {
+  title: string;
+  to: string;
+  plans: DatePlan[];
+  day: string;
+  loading: boolean;
+  empty: string;
+}) {
+  return (
+    <Section
+      title={title}
+      count={loading ? undefined : plans.length}
+      action={
+        <Button component={Link} to={to} variant="subtle" size="xs" rightSection={<IconArrowRight size={14} />}>
+          Усі завдання
+        </Button>
+      }
+    >
+      {loading ? (
+        <Skeleton height={160} radius="lg" />
+      ) : plans.length ? (
+        <PlanOverview plans={plans} day={day} />
+      ) : (
+        <EmptyState icon={<IconCalendarCheck size={32} stroke={1.4} color="var(--mantine-color-dimmed)" />} text={empty} />
+      )}
+    </Section>
+  );
+}
+
 function AdminHome() {
-  const { isSuperAdmin } = useAuth();
   const date = today();
-  const plans = useQuery({ queryKey: keys.plans('date', date), queryFn: () => plansApi.list({ date }) });
+  // Every task of the day in any state (the worker queue ?date= hides taken ones).
+  const plans = useQuery({ queryKey: keys.plans('day', date), queryFn: () => plansApi.list({ day: date }) });
   const summary = useQuery({ queryKey: keys.boxes('today-summary'), queryFn: boardsApi.todaySummary });
   const shifts = useQuery({ queryKey: keys.shifts('active-all'), queryFn: shiftsApi.activeAll });
   const reworks = useQuery({ queryKey: keys.reworks, queryFn: ordersApi.homeReworks });
 
   const list = plans.data ?? [];
+  const production = list.filter((p) => !p.rework);
+  const rework = list.filter((p) => p.rework);
   const total = list.length;
   const inWork = list.filter((p) => p.started && !p.completed).length;
   const waiting = list.filter((p) => !p.started && !p.completed).length;
@@ -343,11 +397,6 @@ function AdminHome() {
     <Stack gap="lg">
       <Group justify="space-between" align="flex-end" wrap="wrap">
         <Greeting subtitle="огляд виробництва" />
-        {isSuperAdmin && (
-          <Button component={Link} to="/admin/plans" variant="light" rightSection={<IconArrowRight size={16} />}>
-            Керувати планом
-          </Button>
-        )}
       </Group>
 
       <SimpleGrid cols={{ base: 2, md: 3, xl: 5 }}>
@@ -383,18 +432,24 @@ function AdminHome() {
 
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, lg: 8 }}>
-          <Section title="План на сьогодні">
-            {plans.isLoading ? (
-              <Skeleton height={240} radius="lg" />
-            ) : total ? (
-              <PlanOverview plans={list} />
-            ) : (
-              <EmptyState
-                icon={<IconCalendarCheck size={32} stroke={1.4} color="var(--mantine-color-dimmed)" />}
-                text="На сьогодні завдань не заплановано"
-              />
-            )}
-          </Section>
+          <Stack gap="lg">
+            <DayPlanSection
+              title="Продакшн: завдання на сьогодні"
+              to="/production/plans"
+              plans={production}
+              day={date}
+              loading={plans.isLoading}
+              empty="На сьогодні завдань виробництва немає"
+            />
+            <DayPlanSection
+              title="Переробка: завдання на сьогодні"
+              to="/customization/plans"
+              plans={rework}
+              day={date}
+              loading={plans.isLoading}
+              empty="На сьогодні завдань переробки немає"
+            />
+          </Stack>
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, lg: 4 }}>
