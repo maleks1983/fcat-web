@@ -97,6 +97,8 @@ export interface Operation {
   standardSeconds: number | null;
   coefficient: number | null;
   active: boolean | null;
+  /** Worker role that does the operation in production tasks. */
+  workerRole?: 'OPERATOR' | 'FLASHER' | 'TESTER' | null;
 }
 
 export type OperationSave = Omit<Operation, 'id'>;
@@ -179,6 +181,11 @@ export type FirmwareSave = Omit<Firmware, 'id' | 'fileName' | 'dataChecksumSha25
 export interface DatePlan {
   id: number;
   boxId: number | null;
+  /** The production task this plan is a part of (parts split or carried over keep it). */
+  productionTaskId: number | null;
+  /** Operation the production box is at (production tasks only). */
+  operationId?: number | null;
+  operationName?: string | null;
   planDate: string;
   productId: number | null;
   productName: string | null;
@@ -209,6 +216,32 @@ export interface DatePlan {
   startedByUserId?: string | null;
   completed: boolean | null;
   completedAt: string | null;
+}
+
+/** What the admin starts in «Продакшн → Завдання»; it is split into parts (day tasks). */
+export interface ProductionTask {
+  id: number;
+  startDate: string;
+  productId: number;
+  productName: string;
+  clientId: number | null;
+  clientName: string | null;
+  quantity: number;
+  partSize: number | null;
+  comment: string | null;
+  operations: { id: number; name: string }[];
+  createdAt: string;
+}
+
+export interface ProductionTaskSave {
+  startDate: string;
+  productId: number;
+  clientId: number | null;
+  quantity: number;
+  partSize: number | null;
+  /** In the order they are done. */
+  operationIds: number[];
+  comment: string | null;
 }
 
 export interface DatePlanSave {
@@ -459,6 +492,8 @@ export interface BoxReport {
   firmwareName: string | null;
   /** The box's serials as ranges: "D0000001-D0000050, D0000099". */
   serialNumbersText: string | null;
+  firstSerial?: string | null;
+  lastSerial?: string | null;
   datePlanId: number | null;
   createdAt: string | null;
   performedBy: string | null;
