@@ -9,6 +9,7 @@ import type {
   AdminRecordKind,
   BoardReplacement,
   BoxReport,
+  FlashingWork,
   AssignmentUser,
   BoardType,
   BoardTypeSave,
@@ -253,6 +254,12 @@ export const journalApi = {
   month: (month: string) => api.get<WorkMonth>(`/api/work-journal/months/${month}`),
   /** Writes a month that is over again from the journal and the shifts (admin). */
   closeMonth: (month: string) => api.post<WorkMonth>(`/api/work-journal/months/${month}/close`),
+};
+
+/** Work done in production, counted (admin). */
+export const productionWorkApi = {
+  /** Boards flashed from..to (both inclusive, YYYY-MM-DD). */
+  flashing: (from: string, to: string) => api.get<FlashingWork[]>('/api/production-work/flashing', { from, to }),
 };
 
 export const boardsApi = {

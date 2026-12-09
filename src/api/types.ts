@@ -630,3 +630,15 @@ export interface DbRows {
   page: number;
   size: number;
 }
+
+/** GET /api/production-work/flashing: boards one worker flashed with one firmware on one day. */
+export interface FlashingWork {
+  day: string;
+  userId: string | null;
+  userName: string;
+  firmwareId: number | null;
+  firmwareName: string;
+  /** PRODUCTION, REWORK or TEST. */
+  registrationType: string;
+  boards: number;
+}

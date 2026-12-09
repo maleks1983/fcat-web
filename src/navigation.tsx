@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  IconChartBar,
   IconBooks,
   IconBriefcase,
   IconBuildingFactory2,
@@ -61,6 +62,13 @@ export const NAV: NavEntry[] = [
         label: 'Завдання',
         short: 'Виробництво',
         icon: <IconCalendarEvent size={20} />,
+        roles: ['ADMIN'],
+      },
+      {
+        path: '/production/work',
+        label: 'Виконана робота',
+        short: 'Виконано',
+        icon: <IconChartBar size={20} />,
         roles: ['ADMIN'],
       },
       {

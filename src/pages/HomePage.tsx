@@ -423,6 +423,7 @@ function AdminHome() {
         <StatCard label="В роботі" value={plans.isLoading ? '…' : inWork} hint={`коробок · очікує ${waiting} · готово ${done}`} icon={<IconPlayerPlay size={24} />} color="slate" />
         <StatCard
           label="Прошито плат"
+          to="/production/work"
           value={summary.isLoading ? '…' : formatNumber(flashed)}
           hint="за сьогодні"
           icon={<IconCpu size={24} />}
