@@ -228,7 +228,7 @@ function OnShiftCard({ shifts, loading, plans }: { shifts?: WorkShift[]; loading
         <Title order={5}>Хто на зміні</Title>
         {rows.length > 0 && (
           <Group gap={6} wrap="nowrap">
-            <Badge variant="light" color="blue" tt="none">
+            <Badge variant="light" color="slate" tt="none">
               в роботі {busy}
             </Badge>
             <Badge variant="light" color="gray" tt="none">
@@ -265,7 +265,7 @@ function ShiftLine({ row }: { row: ShiftRow }) {
         <Text size="sm" lineClamp={1}>
           {row.name}
         </Text>
-        <Text size="xs" c={row.task ? 'blue' : 'dimmed'} lineClamp={1}>
+        <Text size="xs" c={row.task ? undefined : 'dimmed'} lineClamp={1}>
           {row.task ? `${workLabel(row.task.status)} · ${row.task.productName ?? ''}` : 'без завдання'}
         </Text>
       </Stack>
@@ -357,7 +357,7 @@ function AdminHome() {
           hint={`очікує ${waiting} · виконано ${done}`}
           icon={<IconCalendarCheck size={24} />}
         />
-        <StatCard label="В роботі" value={plans.isLoading ? '…' : inWork} icon={<IconPlayerPlay size={24} />} color="blue" />
+        <StatCard label="В роботі" value={plans.isLoading ? '…' : inWork} icon={<IconPlayerPlay size={24} />} color="slate" />
         <StatCard
           label="Прошито плат"
           value={summary.isLoading ? '…' : formatNumber(flashed)}

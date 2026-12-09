@@ -43,9 +43,9 @@ function useRoleRules() {
 const ROLE_COLORS: Record<UserRole, string> = {
   SUPER_ADMIN: 'pink',
   ADMIN: 'red',
-  OPERATOR: 'blue',
+  OPERATOR: 'teal',
   FLASHER: 'violet',
-  TESTER: 'cyan',
+  TESTER: 'yellow',
   WAREHOUSE_KEEPER: 'orange',
   CASE_PRINTER: 'grape',
 };

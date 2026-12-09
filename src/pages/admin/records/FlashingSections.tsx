@@ -12,7 +12,7 @@ const mcu = (value: string | null | undefined) => {
   const type = mcuType(value);
   if (!type) return dimmed(value || null);
   return (
-    <Badge variant="light" color={type === 'C011' ? 'grape' : 'indigo'} tt="none" title={value ?? undefined}>
+    <Badge variant="light" color={type === 'C011' ? 'grape' : 'gray'} tt="none" title={value ?? undefined}>
       {type}
     </Badge>
   );

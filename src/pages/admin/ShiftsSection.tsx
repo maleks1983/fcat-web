@@ -87,7 +87,7 @@ export function ShiftsSection() {
       label: 'Стан',
       render: (s) =>
         s.status === 'IN_PROGRESS' ? (
-          <Badge color="blue" tt="none">Триває</Badge>
+          <Badge color="teal" tt="none">Триває</Badge>
         ) : (
           <Badge color="green" variant="light" tt="none">Завершено</Badge>
         ),

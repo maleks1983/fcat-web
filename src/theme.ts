@@ -1,22 +1,38 @@
 import { createTheme } from '@mantine/core';
 import type { MantineColorsTuple } from '@mantine/core';
 
+// Dark PCB green (solder mask): the main colour of buttons, links and highlights.
 const brand: MantineColorsTuple = [
-  '#e8f1ff',
-  '#d0e0ff',
-  '#a0bfff',
-  '#6c9bfd',
-  '#417cfb',
-  '#2569fa',
-  '#1460fb',
-  '#0350e0',
-  '#0047c9',
-  '#003cb2',
+  '#e9f5ee',
+  '#d3eadc',
+  '#a6d4b9',
+  '#76bd94',
+  '#4fa874',
+  '#359a60',
+  '#248552',
+  '#1b6b42',
+  '#11492f',
+  '#0a3523',
+];
+
+// Graphite: work that is under way, shown without adding another bright colour.
+const slate: MantineColorsTuple = [
+  '#f4f5f7',
+  '#e7e9ed',
+  '#cfd3da',
+  '#b2b8c2',
+  '#9199a6',
+  '#737c8a',
+  '#5c6573',
+  '#464e5b',
+  '#363c47',
+  '#272c34',
 ];
 
 export const theme = createTheme({
   primaryColor: 'brand',
-  colors: { brand },
+  primaryShade: { light: 8, dark: 6 },
+  colors: { brand, slate },
   defaultRadius: 'md',
   cursorType: 'pointer',
   fontFamily:

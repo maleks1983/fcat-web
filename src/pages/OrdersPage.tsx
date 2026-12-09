@@ -501,7 +501,7 @@ function PlanState({ plan }: { plan: DatePlan }) {
   const [label, color] = plan.completed
     ? [`Готово ${formatAs(plan.completedAt, 'DD.MM HH:mm', '')}`.trim(), 'teal']
     : plan.started
-      ? ['В роботі', 'blue']
+      ? ['В роботі', 'slate']
       : ['Очікує', 'dimmed'];
   return (
     <Text size="xs" c={color} style={{ flex: 'none', whiteSpace: 'nowrap' }}>

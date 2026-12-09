@@ -21,7 +21,7 @@ import type { DateField, Group4, Period } from './orderGroups';
 import { novaPoshtaUrl } from '../../lib/novaPoshta';
 
 const TILES: { key: Group4; label: string; color: string }[] = [
-  { key: 'working', label: 'В роботі зараз', color: 'blue' },
+  { key: 'working', label: 'В роботі зараз', color: 'slate' },
   { key: 'queue', label: 'Очікують кастомізації', color: 'orange' },
   { key: 'toShip', label: 'До відправки', color: 'pink' },
   { key: 'month', label: 'Виконано цього місяця', color: 'teal' },
