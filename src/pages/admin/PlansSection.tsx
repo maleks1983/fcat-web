@@ -17,9 +17,9 @@ import type { DatePlan, DatePlanSave } from '../../api/types';
 import { Comment } from '../../components/Comment';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
-import { WorkBadge } from '../../components/common';
+import { RowActions, WorkBadge } from '../../components/common';
 import { formatDate, formatDateTime, today } from '../../lib/format';
-import { useAction } from '../../lib/mutations';
+import { useAction, useDelete } from '../../lib/mutations';
 import { DaySummary } from './DaySummary';
 
 const toSave = (plan: DatePlan): DatePlanSave => ({
@@ -93,6 +93,7 @@ export function PlansSection() {
     ({ id, field, value }: { id: number; field: string; value: unknown }) => adminApi.patch('date-plans', id, field, value),
     { invalidate: [['plans'], keys.orders, ['journal']], success: 'Збережено' },
   );
+  const remove = useDelete(plansApi.remove, { invalidate: [['plans'], keys.orders, ['journal']], what: 'завдання' });
   const people = useQuery({ queryKey: ['admin', 'people'], queryFn: adminApi.people, staleTime: 60_000 });
   const peopleOptions = useMemo(
     () =>
@@ -220,6 +221,9 @@ export function PlansSection() {
         initialSort={{ key: 'planDate', direction: 'desc' }}
         searchPlaceholder="Продукт, замовлення, виконавець"
         onCellSave={saveCell}
+        rowActions={(p) => (
+          <RowActions onDelete={() => remove(p.id, `${formatDate(p.planDate)} · ${p.productName ?? (p.status ? WORK_LABELS[p.status] : '') ?? ''}`)} />
+        )}
         rowStyle={(p) => (p.completed ? { opacity: 0.6 } : undefined)}
         toolbar={
           <>
