@@ -260,6 +260,9 @@ export const journalApi = {
 export const productionWorkApi = {
   /** Boards flashed from..to (both inclusive, YYYY-MM-DD). */
   flashing: (from: string, to: string) => api.get<FlashingWork[]>('/api/production-work/flashing', { from, to }),
+  /** Completed production boxes per worker and operation by the norms (like the work journal). */
+  completion: (from: string, to: string) =>
+    api.get<WorkerCompletion[]>('/api/production-work/completion', { from, to }),
 };
 
 export const boardsApi = {
