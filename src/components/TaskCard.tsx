@@ -84,7 +84,7 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
             Тип тестування: {plan.testType === 'SPECIAL' ? 'спецтест' : 'звичайний тест'}
           </Text>
         )}
-        {plan.middlePositionTest && (
+        {plan.status === 'AWAITING_TESTING' && plan.middlePositionTest && (
           <Text size="sm" c="orange">
             Тест середнього положення
           </Text>
