@@ -11,7 +11,7 @@ import {
   Text,
 } from '@mantine/core';
 import type { DatePlan } from '../api/types';
-import { WorkBadge } from './common';
+import { RowActions, WorkBadge } from './common';
 import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
 import { formatTime } from '../lib/format';
 
@@ -32,9 +32,19 @@ function StateBadge({ plan }: { plan: DatePlan }) {
 
 /**
  * The day's plan for the admin: one block per kind of work with its progress, the tasks
- * inside it as a compact table. Read-only: the admin watches, workers take tasks.
+ * inside it as a compact table. Workers take the tasks; with onEdit/onDelete the admin can
+ * also change or remove one from its row.
  */
-export function PlanOverview({ plans }: { plans: DatePlan[] }) {
+export function PlanOverview({
+  plans,
+  onEdit,
+  onDelete,
+}: {
+  plans: DatePlan[];
+  onEdit?: (plan: DatePlan) => void;
+  onDelete?: (plan: DatePlan) => void;
+}) {
+  const withActions = Boolean(onEdit || onDelete);
   const [filter, setFilter] = useState<StateFilter>('all');
 
   const groups = useMemo(() => {
@@ -158,6 +168,16 @@ export function PlanOverview({ plans }: { plans: DatePlan[] }) {
                                 </Text>
                               )}
                             </Table.Td>
+                            {withActions && (
+                              <Table.Td w={1}>
+                                <Group gap={2} wrap="nowrap" justify="flex-end">
+                                  <RowActions
+                                    onEdit={onEdit && (() => onEdit(plan))}
+                                    onDelete={onDelete && (() => onDelete(plan))}
+                                  />
+                                </Group>
+                              </Table.Td>
+                            )}
                           </Table.Tr>
                         ))}
                       </Table.Tbody>

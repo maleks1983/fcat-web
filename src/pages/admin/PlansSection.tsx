@@ -3,21 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ActionIcon,
   Badge,
-  Button,
   Group,
-  Modal,
-  NumberInput,
   SegmentedControl,
-  Select,
-  SimpleGrid,
-  Stack,
   Text,
-  Textarea,
   Tooltip,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { useForm } from '@mantine/form';
-import { IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { adminApi, keys, ordersApi, plansApi, productsApi } from '../../api/endpoints';
 import { WORK_LABELS } from '../../lib/labels';
@@ -25,9 +17,9 @@ import type { DatePlan, DatePlanSave } from '../../api/types';
 import { Comment } from '../../components/Comment';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
-import { RowActions, WorkBadge } from '../../components/common';
-import { formatDate, formatDateTime, toIsoDate, today } from '../../lib/format';
-import { useAction, useDelete } from '../../lib/mutations';
+import { WorkBadge } from '../../components/common';
+import { formatDate, formatDateTime, today } from '../../lib/format';
+import { useAction } from '../../lib/mutations';
 import { DaySummary } from './DaySummary';
 
 const toSave = (plan: DatePlan): DatePlanSave => ({
@@ -70,7 +62,6 @@ function planState(plan: DatePlan) {
 export function PlansSection() {
   const [scope, setScope] = useState<'day' | 'all'>('day');
   const [date, setDate] = useState(today());
-  const [editing, setEditing] = useState<DatePlan | 'new' | null>(null);
 
   const plans = useQuery({
     queryKey: keys.plans('admin', scope === 'day' ? date : 'all'),
@@ -111,7 +102,6 @@ export function PlansSection() {
       })),
     [people.data],
   );
-  const remove = useDelete(plansApi.remove, { invalidate: [['plans'], keys.orders], what: 'завдання' });
 
   const columns: Column<DatePlan>[] = [
     {
@@ -231,9 +221,6 @@ export function PlansSection() {
         searchPlaceholder="Продукт, замовлення, виконавець"
         onCellSave={saveCell}
         rowStyle={(p) => (p.completed ? { opacity: 0.6 } : undefined)}
-        rowActions={(p) => (
-          <RowActions onEdit={() => setEditing(p)} onDelete={() => remove(p.id, p.productName ?? undefined)} />
-        )}
         toolbar={
           <>
             <SegmentedControl
@@ -264,103 +251,9 @@ export function PlansSection() {
                 </Tooltip>
               </Group>
             )}
-            <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
-              Нове завдання
-            </Button>
           </>
         }
       />
-      {editing && (
-        <PlanForm
-          plan={editing === 'new' ? null : editing}
-          defaultDate={date}
-          products={productOptions}
-          orders={orderOptions}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </>
-  );
-}
-
-type Options = { value: string; label: string }[];
-
-function PlanForm({
-  plan,
-  defaultDate,
-  products,
-  orders,
-  onClose,
-}: {
-  plan: DatePlan | null;
-  defaultDate: string;
-  products: Options;
-  orders: Options;
-  onClose: () => void;
-}) {
-  const save = useAction(
-    (dto: DatePlanSave) => (plan ? plansApi.update(plan.id, dto) : plansApi.create(dto)),
-    { invalidate: [['plans'], keys.orders], success: plan ? 'Завдання оновлено' : 'Завдання створено' },
-  );
-
-  const form = useForm({
-    initialValues: {
-      planDate: dayjs(plan?.planDate ?? defaultDate).toDate() as Date | null,
-      productId: plan?.productId ? String(plan.productId) : (null as string | null),
-      orderRequestId: plan?.orderRequestId ? String(plan.orderRequestId) : (null as string | null),
-      quantity: (plan?.quantity ?? 1) as number | '',
-      comment: plan?.comment ?? '',
-    },
-    validate: {
-      planDate: (value) => (value ? null : 'Вкажіть дату'),
-      productId: (value) => (value ? null : 'Оберіть продукт'),
-      quantity: (value) => (Number(value) > 0 ? null : 'Кількість має бути більше 0'),
-    },
-  });
-
-  return (
-    <Modal opened onClose={onClose} title={plan ? 'Редагування завдання' : 'Нове завдання'} size="lg">
-      <form
-        onSubmit={form.onSubmit(async (v) => {
-          try {
-            await save.run({
-              planDate: toIsoDate(v.planDate)!,
-              productId: idOrNull(v.productId),
-              orderRequestId: idOrNull(v.orderRequestId),
-              quantity: Number(v.quantity),
-              comment: v.comment || null,
-            });
-            onClose();
-          } catch {
-            /* shown */
-          }
-        })}
-      >
-        <Stack>
-          <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <DateInput label="Дата" withAsterisk valueFormat="DD.MM.YYYY" {...form.getInputProps('planDate')} />
-            <NumberInput label="Кількість" withAsterisk min={1} {...form.getInputProps('quantity')} />
-          </SimpleGrid>
-          <Select label="Продукт" withAsterisk data={products} searchable {...form.getInputProps('productId')} />
-          <Select
-            label="Замовлення"
-            description="Для переробки плат клієнта"
-            data={orders}
-            searchable
-            clearable
-            {...form.getInputProps('orderRequestId')}
-          />
-          <Textarea label="Коментар" autosize minRows={2} {...form.getInputProps('comment')} />
-          <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>
-              Скасувати
-            </Button>
-            <Button type="submit" loading={save.pending}>
-              Зберегти
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
   );
 }
