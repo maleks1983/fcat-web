@@ -88,7 +88,7 @@ function valueOf<T>(column: Column<T>, row: T): unknown {
 
 export function DataTable<T>({
   rows,
-  columns,
+  columns: givenColumns,
   rowKey,
   loading,
   error,
@@ -110,6 +110,23 @@ export function DataTable<T>({
     defaultValue: {},
   });
   const isShown = (column: Column<T>) => shown[column.key] ?? !column.hidden;
+  // The order of the columns, dragged by their headers: kept per table in the browser too.
+  const [columnOrder, setColumnOrder] = useLocalStorage<string[]>({
+    key: `fcat-column-order:${tableId ?? 'none'}`,
+    defaultValue: [],
+  });
+  const columns = useMemo(
+    () => (tableId ? orderColumns(givenColumns, columnOrder) : givenColumns),
+    [givenColumns, columnOrder, tableId],
+  );
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [dropKey, setDropKey] = useState<string | null>(null);
+  const moveColumn = (from: string, to: string) => {
+    if (from === to) return;
+    const keys = columns.map((column) => column.key).filter((key) => key !== from);
+    keys.splice(keys.indexOf(to) + (columns.findIndex((c) => c.key === from) < columns.findIndex((c) => c.key === to) ? 1 : 0), 0, from);
+    setColumnOrder(keys);
+  };
   const isMobile = useMediaQuery('(max-width: 48em)');
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search, 200);
@@ -187,7 +204,7 @@ export function DataTable<T>({
                 </Tooltip>
               </Menu.Target>
               <Menu.Dropdown mah="70vh" style={{ overflowY: 'auto' }}>
-                <Menu.Label>Показувати колонки</Menu.Label>
+                <Menu.Label>Показувати колонки (порядок — перетягуванням заголовків)</Menu.Label>
                 {columns
                   .filter((column) => !column.hideOnDesktop)
                   .map((column) => (
@@ -211,7 +228,14 @@ export function DataTable<T>({
                 >
                   Показати всі
                 </Menu.Item>
-                <Menu.Item onClick={() => setShown({})}>Як було спочатку</Menu.Item>
+                <Menu.Item
+                  onClick={() => {
+                    setShown({});
+                    setColumnOrder([]);
+                  }}
+                >
+                  Як було спочатку
+                </Menu.Item>
               </Menu.Dropdown>
             </Menu>
           )}
@@ -358,7 +382,41 @@ export function DataTable<T>({
                 const sortable = column.sortable !== false;
                 const active = sort?.key === column.key;
                 return (
-                  <Table.Th key={column.key} ta={column.align}>
+                  <Table.Th
+                    key={column.key}
+                    ta={column.align}
+                    draggable={Boolean(tableId)}
+                    className={tableId ? classes.draggable : undefined}
+                    data-dragging={dragKey === column.key || undefined}
+                    data-drop={
+                      dragKey && dropKey === column.key && dragKey !== column.key
+                        ? columns.findIndex((c) => c.key === dragKey) < columns.findIndex((c) => c.key === column.key)
+                          ? 'after'
+                          : 'before'
+                        : undefined
+                    }
+                    title={tableId ? 'Перетягніть, щоб змінити порядок колонок' : undefined}
+                    onDragStart={(event) => {
+                      setDragKey(column.key);
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', column.key);
+                    }}
+                    onDragOver={(event) => {
+                      if (!dragKey) return;
+                      event.preventDefault();
+                      setDropKey(column.key);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (dragKey) moveColumn(dragKey, column.key);
+                      setDragKey(null);
+                      setDropKey(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragKey(null);
+                      setDropKey(null);
+                    }}
+                  >
                     {sortable ? (
                       <UnstyledButton
                         onClick={() => toggleSort(column.key)}
@@ -429,6 +487,22 @@ export function DataTable<T>({
       {footer}
     </Box>
   );
+}
+
+/**
+ * The columns in the saved order. A column the saved order does not know (added later)
+ * goes right after the column it follows in the page's own list.
+ */
+function orderColumns<T>(columns: Column<T>[], saved: string[]): Column<T>[] {
+  if (!saved.length) return columns;
+  const byKey = new Map(columns.map((column) => [column.key, column]));
+  const result = saved.filter((key) => byKey.has(key)).map((key) => byKey.get(key)!);
+  columns.forEach((column, index) => {
+    if (result.includes(column)) return;
+    const after = index > 0 ? result.indexOf(columns[index - 1]) : -1;
+    result.splice(after + 1, 0, column);
+  });
+  return result;
 }
 
 function compare(a: unknown, b: unknown): number {
