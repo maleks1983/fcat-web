@@ -20,9 +20,9 @@ function StateBadge({ plan }: { plan: DatePlan }) {
   return <Badge color="gray" variant="light" tt="none">Очікує</Badge>;
 }
 
-/** Rework tasks are grouped by the client's parcel (order), production tasks by product. */
+/** Rework boxes are grouped by the client's parcel (order), production boxes by the admin's task. */
 const groupKey = (plan: DatePlan) =>
-  plan.rework ? `parcel:${plan.orderRequestId}` : `product:${plan.productId ?? plan.productName ?? '—'}`;
+  plan.rework ? `parcel:${plan.orderRequestId}` : `task:${plan.taskId ?? plan.id}`;
 
 const workOrder = (status: string | null) => {
   const index = WORK_ORDER.indexOf(status ?? '');
@@ -32,7 +32,7 @@ const workOrder = (status: string | null) => {
 interface Group {
   key: string;
   rework: boolean;
-  /** Parcel number (rework) or product name (production). */
+  /** Parcel number (rework) or task number (production). */
   title: string;
   productName: string | null;
   items: DatePlan[];
@@ -45,7 +45,7 @@ interface Group {
 }
 
 /**
- * The admin's task list: one block per parcel (rework) or product (production) with its
+ * The admin's task list: one block per parcel (rework) or task (production, its boxes inside) with its
  * progress, the tasks inside it as a compact table. Workers take the tasks; with
  * onEdit/onDelete the admin can also change or remove one from its row.
  */
@@ -79,7 +79,7 @@ export function PlanOverview({
           rework: Boolean(first.rework),
           title: first.rework
             ? `Посилка №${first.trackingNumberIn ?? first.orderRequestId}`
-            : first.productName ?? 'Без продукту',
+            : `Завдання №${first.taskId ?? first.id}`,
           productName: first.productName,
           items,
           total: all.reduce((sum, p) => sum + (p.quantity ?? 0), 0),
@@ -91,7 +91,7 @@ export function PlanOverview({
         };
       })
       .sort((a, b) =>
-        // Groups with work left come first; then by parcel number or product name.
+        // Groups with work left come first; then by parcel or task number.
         Number(a.waitingCount + a.activeCount === 0) - Number(b.waitingCount + b.activeCount === 0) ||
         a.title.localeCompare(b.title, 'uk', { numeric: true }),
       );
@@ -127,7 +127,7 @@ export function PlanOverview({
                     <Group justify="space-between" wrap="wrap" gap="xs">
                       <Group gap="xs">
                         <Text fw={700}>{group.title}</Text>
-                        {group.rework && group.productName && (
+                        {group.productName && (
                           <Text size="sm" c="dimmed">
                             {group.productName}
                           </Text>
@@ -161,7 +161,11 @@ export function PlanOverview({
                         {rows.map((plan) => (
                           <Table.Tr key={plan.id}>
                             <Table.Td>
-                              {plan.status ? <WorkBadge status={plan.status} /> : <Text size="sm">Виробництво</Text>}
+                              {plan.status ? (
+                                <WorkBadge status={plan.status} />
+                              ) : (
+                                <Text size="sm">Коробка №{plan.boxId ?? plan.id}</Text>
+                              )}
                               {day && plan.planDate !== day && (
                                 <Text size="xs" c="dimmed">
                                   план на {formatDate(plan.planDate)}

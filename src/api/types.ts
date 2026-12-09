@@ -179,6 +179,8 @@ export type FirmwareSave = Omit<Firmware, 'id' | 'fileName' | 'dataChecksumSha25
 export interface DatePlan {
   id: number;
   boxId: number | null;
+  /** The admin's task this box belongs to (boxes split or carried over keep it). */
+  taskId: number | null;
   planDate: string;
   productId: number | null;
   productName: string | null;
