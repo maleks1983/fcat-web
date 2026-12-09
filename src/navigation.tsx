@@ -1,14 +1,18 @@
-﻿import type { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   IconBooks,
   IconBriefcase,
+  IconBuildingFactory2,
   IconBuildingWarehouse,
+  IconCalendarEvent,
   IconCpu,
   IconGridDots,
   IconHome,
   IconNotebook,
   IconPackage,
+  IconRecycle,
   IconSettings,
+  IconTools,
 } from '@tabler/icons-react';
 import type { UserRole } from './api/types';
 import { WORKER_ROLES } from './auth/auth';
@@ -26,7 +30,18 @@ export interface NavItem {
   also?: string[];
 }
 
-export const NAV_ITEMS: NavItem[] = [
+/** A top-level entry of the main menu: one page, or a section with its own pages. */
+export interface NavGroup {
+  label: string;
+  icon: ReactNode;
+  items: NavItem[];
+}
+
+export type NavEntry = NavItem | NavGroup;
+
+export const isGroup = (entry: NavEntry): entry is NavGroup => 'items' in entry;
+
+export const NAV: NavEntry[] = [
   { path: '/', label: 'Головна', short: 'Головна', icon: <IconHome size={20} />, mobile: true },
   {
     path: '/my-work',
@@ -35,6 +50,56 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <IconBriefcase size={20} />,
     roles: WORKER_ROLES,
     mobile: true,
+  },
+  {
+    // New boards: the production plan, flashing them and what we make.
+    label: 'Продакшн',
+    icon: <IconBuildingFactory2 size={20} />,
+    items: [
+      {
+        path: '/production/plans',
+        label: 'Завдання',
+        short: 'Виробництво',
+        icon: <IconCalendarEvent size={20} />,
+        roles: ['ADMIN'],
+      },
+      {
+        path: '/firmware',
+        label: 'Прошивки',
+        short: 'Прошивки',
+        icon: <IconCpu size={20} />,
+        roles: ['ADMIN', 'FLASHER'],
+      },
+      {
+        path: '/products',
+        label: 'Каталог продуктів',
+        short: 'Продукти',
+        icon: <IconGridDots size={20} />,
+        roles: ['ADMIN'],
+      },
+    ],
+  },
+  {
+    // Clients' boards: their orders and the rework of what they sent.
+    label: 'Кастомізація',
+    icon: <IconTools size={20} />,
+    items: [
+      {
+        path: '/orders',
+        label: 'Замовлення',
+        short: 'Замовлення',
+        icon: <IconPackage size={20} />,
+        roles: ['ADMIN'],
+        mobile: true,
+      },
+      {
+        path: '/customization/plans',
+        label: 'Завдання',
+        short: 'Переробка',
+        icon: <IconRecycle size={20} />,
+        roles: ['ADMIN'],
+      },
+    ],
   },
   {
     path: '/warehouse',
@@ -47,32 +112,10 @@ export const NAV_ITEMS: NavItem[] = [
     also: ['/board-history', '/box'],
   },
   {
-    path: '/orders',
-    label: 'Замовлення',
-    short: 'Замовлення',
-    icon: <IconPackage size={20} />,
-    roles: ['ADMIN'],
-    mobile: true,
-  },
-  {
     path: '/work-log',
     label: 'Журнал роботи',
     short: 'Журнал',
     icon: <IconNotebook size={20} />,
-    roles: ['ADMIN'],
-  },
-  {
-    path: '/firmware',
-    label: 'Прошивки',
-    short: 'Прошивки',
-    icon: <IconCpu size={20} />,
-    roles: ['ADMIN', 'FLASHER'],
-  },
-  {
-    path: '/products',
-    label: 'Каталог продуктів',
-    short: 'Продукти',
-    icon: <IconGridDots size={20} />,
     roles: ['ADMIN'],
   },
   {
@@ -92,6 +135,17 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+/** The main menu as this user sees it: pages they may open, sections with at least one such page. */
+export function visibleEntries(hasRole: (...roles: UserRole[]) => boolean): NavEntry[] {
+  const allowed = (item: NavItem) => !item.roles || hasRole(...item.roles);
+  return NAV.flatMap((entry): NavEntry[] => {
+    if (!isGroup(entry)) return allowed(entry) ? [entry] : [];
+    const items = entry.items.filter(allowed);
+    return items.length ? [{ ...entry, items }] : [];
+  });
+}
+
+/** Every page of the menu this user may open, sections unfolded, in menu order. */
 export function visibleItems(hasRole: (...roles: UserRole[]) => boolean): NavItem[] {
-  return NAV_ITEMS.filter((item) => !item.roles || hasRole(...item.roles));
+  return visibleEntries(hasRole).flatMap((entry) => (isGroup(entry) ? entry.items : [entry]));
 }
