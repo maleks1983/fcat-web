@@ -60,6 +60,9 @@ interface Group {
   active: number;
   /** Share of the whole operation chain done, 0..100. */
   percent: number;
+  /** Each operation of the chain with the share of the boards that passed it. */
+  steps: { name: string; percent: number }[];
+  client: string | null;
   waitingCount: number;
   activeCount: number;
   doneCount: number;
@@ -135,7 +138,8 @@ export function PlanOverview({
             all.filter((p) => !p.rework || p.status === all[0].status).reduce((sum, p) => sum + (p.quantity ?? 0), 0));
         return {
           key,
-          percent: chainPercent(all, task, total),
+          ...chainProgress(all, task, total),
+          client: task?.clientName ?? order?.clientName ?? null,
           rework: Boolean(first.rework),
           title: first.rework
             ? `Посилка №${first.trackingNumberIn ?? first.orderRequestId}`
@@ -198,12 +202,12 @@ export function PlanOverview({
                             {group.productName}
                           </Text>
                         )}
-                        <Text fw={700}>
-                          · {group.done} / {group.total} шт
-                        </Text>
-                        <Badge variant="light" color={group.percent >= 100 ? 'green' : 'slate'} tt="none" size="lg">
-                          {group.percent}%
-                        </Badge>
+                        {group.client && (
+                          <Text size="sm" fw={600}>
+                            {group.client}
+                          </Text>
+                        )}
+                        <Text fw={700}>· {group.total} шт</Text>
                         {!group.rework ? (
                           <Text size="sm" c="dimmed">
                             коробок {group.boxNumbers.size} · з діапазонами {group.boxed} шт
@@ -228,6 +232,21 @@ export function PlanOverview({
                         )}
                       </Group>
                     </Group>
+                    {group.steps.length > 0 && (
+                      <Group gap={6}>
+                        {group.steps.map((step, index) => (
+                          <Badge
+                            key={`${index}-${step.name}`}
+                            variant="light"
+                            color={step.percent >= 100 ? 'green' : step.percent > 0 ? 'slate' : 'gray'}
+                            tt="none"
+                            size="lg"
+                          >
+                            {step.name} {step.percent}%
+                          </Badge>
+                        ))}
+                      </Group>
+                    )}
                     <Progress.Root size="md" radius="xl">
                       <Progress.Section value={group.percent} color={color} />
                       <Progress.Section value={pct(group.active, group.total)} color={color} style={{ opacity: 0.35 }} />
@@ -428,12 +447,21 @@ function TaskBoxes({
 const REWORK_STEPS = ['AWAITING_DISASSEMBLY', 'AWAITING_FLASH', 'AWAITING_TESTING', 'AWAITING_ASSEMBLY'];
 
 /**
- * How much of the whole chain is done: every box counts its operations behind it (the box's
- * latest step, plus that step when it is finished). Boxes that finished on earlier days are no
- * longer listed, so the quantity not seen at all counts as having passed the whole chain.
+ * How far the boards got along the chain: for each operation the share of the quantity that
+ * passed it, and the whole chain's share. Every box counts by its latest step (that step too when
+ * it is finished). Boxes finished on earlier days are no longer listed, so the quantity not seen
+ * at all counts as having passed every operation.
  */
-function chainPercent(plans: DatePlan[], task: ProductionTask | null, total: number): number {
-  const steps = task?.operations.length ? task.operations.length : plans[0]?.rework ? REWORK_STEPS.length : 1;
+function chainProgress(
+  plans: DatePlan[],
+  task: ProductionTask | null,
+  total: number,
+): { percent: number; steps: { name: string; percent: number }[] } {
+  const names = task?.operations.length
+    ? task.operations.map((op) => op.name)
+    : plans[0]?.rework
+      ? REWORK_STEPS.map((step) => WORK_LABELS[step] ?? step)
+      : [plans[0]?.operationName ?? 'Виконано'];
   const stepOf = (plan: DatePlan) => {
     if (task?.operations.length) return Math.max(0, task.operations.findIndex((op) => op.id === plan.operationId));
     if (plan.rework) return Math.max(0, REWORK_STEPS.indexOf(plan.status ?? ''));
@@ -445,15 +473,19 @@ function chainPercent(plans: DatePlan[], task: ProductionTask | null, total: num
     const seen = latest.get(box);
     if (!seen || stepOf(plan) > stepOf(seen) || (stepOf(plan) === stepOf(seen) && plan.id > seen.id)) latest.set(box, plan);
   }
-  let units = 0;
+  const passed = names.map(() => 0);
   let seenQty = 0;
   for (const plan of latest.values()) {
     const qty = plan.completed ? (plan.actualQuantity ?? plan.quantity ?? 0) : (plan.quantity ?? 0);
     seenQty += qty;
-    units += qty * (stepOf(plan) + (plan.completed ? 1 : 0));
+    const behind = stepOf(plan) + (plan.completed ? 1 : 0);
+    for (let i = 0; i < behind && i < passed.length; i++) passed[i] += qty;
   }
-  units += Math.max(0, total - seenQty) * steps;
-  return total > 0 ? Math.min(100, Math.round((units / (total * steps)) * 100)) : 0;
+  const hidden = Math.max(0, total - seenQty);
+  const share = (qty: number) => (total > 0 ? Math.min(100, Math.round((qty / total) * 100)) : 0);
+  const steps = names.map((name, i) => ({ name, percent: share(passed[i] + hidden) }));
+  const percent = steps.length ? Math.round(steps.reduce((sum, step) => sum + step.percent, 0) / steps.length) : 0;
+  return { percent, steps };
 }
 
 function pct(part: number, total: number): number {
