@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { ActionIcon, Badge, Group, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 import type { OrderStatus } from '../api/types';
@@ -94,24 +95,26 @@ export function StatCard({
   hint,
   icon,
   color = 'slate',
+  to,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   icon?: ReactNode;
   color?: string;
+  /** Page the card opens: the details behind the number. */
+  to?: string;
 }) {
+  const style = {
+    border: '1px solid var(--mantine-color-default-border)',
+    borderRadius: 'var(--mantine-radius-lg)',
+    background: 'var(--mantine-color-body)',
+    color: 'inherit',
+    textDecoration: 'none',
+  };
+  const linkProps = to ? { component: Link, to, className: 'stat-card-link' } : {};
   return (
-    <Group
-      gap="md"
-      wrap="nowrap"
-      p="md"
-      style={{
-        border: '1px solid var(--mantine-color-default-border)',
-        borderRadius: 'var(--mantine-radius-lg)',
-        background: 'var(--mantine-color-body)',
-      }}
-    >
+    <Group gap="md" wrap="nowrap" p="md" style={style} {...(linkProps as object)}>
       {icon && (
         <ActionIcon size={44} radius="md" variant="light" color={color} component="div">
           {icon}

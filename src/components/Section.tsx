@@ -8,7 +8,7 @@ export function Section({
   children,
 }: {
   title: string;
-  count?: number;
+  count?: number | string;
   /** Shown at the right of the title, e.g. a link to the full page. */
   action?: ReactNode;
   children: ReactNode;
@@ -19,7 +19,7 @@ export function Section({
         <Group gap="xs">
           <Title order={4}>{title}</Title>
           {count !== undefined && (
-            <Badge variant="light" color="gray" circle={count < 10}>
+            <Badge variant="light" color="gray" circle={typeof count === 'number' && count < 10} tt="none">
               {count}
             </Badge>
           )}

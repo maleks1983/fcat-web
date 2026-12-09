@@ -31,11 +31,12 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { boardsApi, keys, ordersApi, plansApi, shiftsApi } from '../api/endpoints';
+import { boardsApi, keys, ordersApi, plansApi, productionTasksApi, shiftsApi } from '../api/endpoints';
 import { useAuth } from '../auth/auth';
 import { StatCard } from '../components/common';
 import { EmptyState, Section } from '../components/Section';
 import { PlanOverview } from '../components/PlanOverview';
+import { countGroups } from '../lib/planGroups';
 import { Shipments } from '../components/Shipments';
 import { FlashedToday } from '../components/FlashedToday';
 import { ShiftCard } from '../components/ShiftCard';
@@ -44,7 +45,10 @@ import { TaskList } from '../components/TaskList';
 import { formatNumber, formatTime, today } from '../lib/format';
 import { useNewTaskAlert } from '../lib/useNewTaskAlert';
 import { workLabel } from '../lib/labels';
-import type { DatePlan, WorkShift } from '../api/types';
+import type { DatePlan, ProductionTask, WorkShift } from '../api/types';
+
+/** Parcels or production tasks shown on the home page; the rest are on the tasks page. */
+const HOME_GROUPS = 5;
 
 function greeting(): string {
   const hour = dayjs().hour();
@@ -343,6 +347,8 @@ function DayPlanSection({
   title,
   to,
   plans,
+  tasks,
+  unit,
   day,
   loading,
   empty,
@@ -350,6 +356,9 @@ function DayPlanSection({
   title: string;
   to: string;
   plans: DatePlan[];
+  tasks?: ProductionTask[];
+  /** What a group is called in the counter: «завдань», «посилок». */
+  unit: string;
   day: string;
   loading: boolean;
   empty: string;
@@ -357,7 +366,7 @@ function DayPlanSection({
   return (
     <Section
       title={title}
-      count={loading ? undefined : plans.length}
+      count={loading ? undefined : `${countGroups(plans)} ${unit}`}
       action={
         <Button component={Link} to={to} variant="subtle" size="xs" rightSection={<IconArrowRight size={14} />}>
           Усі завдання
@@ -367,7 +376,7 @@ function DayPlanSection({
       {loading ? (
         <Skeleton height={160} radius="lg" />
       ) : plans.length ? (
-        <PlanOverview plans={plans} day={day} />
+        <PlanOverview plans={plans} day={day} tasks={tasks} limit={HOME_GROUPS} moreLink={to} />
       ) : (
         <EmptyState icon={<IconCalendarCheck size={32} stroke={1.4} color="var(--mantine-color-dimmed)" />} text={empty} />
       )}
@@ -384,9 +393,14 @@ function AdminHome() {
   const reworks = useQuery({ queryKey: keys.reworks, queryFn: ordersApi.homeReworks });
 
   const list = plans.data ?? [];
+  const taskIds = [...new Set(list.map((plan) => plan.productionTaskId).filter((id): id is number => id != null))];
+  const tasks = useQuery({
+    queryKey: ['production-tasks', taskIds],
+    queryFn: () => productionTasksApi.list(taskIds),
+    enabled: taskIds.length > 0,
+  });
   const production = list.filter((p) => !p.rework);
   const rework = list.filter((p) => p.rework);
-  const total = list.length;
   const inWork = list.filter((p) => p.started && !p.completed).length;
   const waiting = list.filter((p) => !p.started && !p.completed).length;
   const done = list.filter((p) => p.completed).length;
@@ -402,13 +416,14 @@ function AdminHome() {
       <SimpleGrid cols={{ base: 2, md: 3, xl: 5 }}>
         <StatCard
           label="Завдань сьогодні"
-          value={plans.isLoading ? '…' : total}
-          hint={`очікує ${waiting} · виконано ${done}`}
+          value={plans.isLoading ? '…' : countGroups(list)}
+          hint={`продакшн ${countGroups(production)} · посилок ${countGroups(rework)}`}
           icon={<IconCalendarCheck size={24} />}
         />
-        <StatCard label="В роботі" value={plans.isLoading ? '…' : inWork} icon={<IconPlayerPlay size={24} />} color="slate" />
+        <StatCard label="В роботі" value={plans.isLoading ? '…' : inWork} hint={`коробок · очікує ${waiting} · готово ${done}`} icon={<IconPlayerPlay size={24} />} color="slate" />
         <StatCard
           label="Прошито плат"
+          to="/production/work"
           value={summary.isLoading ? '…' : formatNumber(flashed)}
           hint="за сьогодні"
           icon={<IconCpu size={24} />}
@@ -416,6 +431,7 @@ function AdminHome() {
         />
         <StatCard
           label="На зміні"
+          to="/work-log"
           value={shifts.isLoading ? '…' : shifts.data?.length ?? 0}
           hint="працівників"
           icon={<IconUsersGroup size={24} />}
@@ -423,6 +439,7 @@ function AdminHome() {
         />
         <StatCard
           label="До відправки"
+          to="/warehouse"
           value={reworks.isLoading ? '…' : toShip}
           hint="посилок"
           icon={<IconTruck size={24} />}
@@ -437,6 +454,8 @@ function AdminHome() {
               title="Продакшн: завдання на сьогодні"
               to="/production/plans"
               plans={production}
+              tasks={tasks.data}
+              unit="завд."
               day={date}
               loading={plans.isLoading}
               empty="На сьогодні завдань виробництва немає"
@@ -445,6 +464,8 @@ function AdminHome() {
               title="Переробка: завдання на сьогодні"
               to="/customization/plans"
               plans={rework}
+              tasks={tasks.data}
+              unit="посил."
               day={date}
               loading={plans.isLoading}
               empty="На сьогодні завдань переробки немає"
