@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
 import { Accordion, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text } from '@mantine/core';
 import type { BoxReport, DatePlan, ProductionTask } from '../api/types';
+import { keys, ordersApi } from '../api/endpoints';
+import { groupKey } from '../lib/planGroups';
 import { RowActions, WorkBadge } from './common';
 import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
 import { formatDate, formatDateTime, formatTime } from '../lib/format';
@@ -20,19 +24,17 @@ function StateBadge({ plan }: { plan: DatePlan }) {
   return <Badge color="gray" variant="light" tt="none">Очікує</Badge>;
 }
 
-/** Rework is grouped by the client's parcel (order), production by the production task. */
-const groupKey = (plan: DatePlan) =>
-  plan.rework
-    ? `parcel:${plan.orderRequestId}`
-    : plan.productionTaskId
-      ? `task:${plan.productionTaskId}`
-      : `plan:${plan.id}`;
-
-/** Whether the plan is the task's last operation (or the task has no operations). */
+/**
+ * Whether the plan is the last step of its task, where boards count as done: the task's last
+ * operation, assembly for a parcel without a task, the only step for a plain production task.
+ */
 const isFinal = (plan: DatePlan, task: ProductionTask | null) => {
   const last = task?.operations[task.operations.length - 1];
-  return !last || plan.operationId == null || plan.operationId === last.id;
+  if (last && plan.operationId != null) return plan.operationId === last.id;
+  if (plan.rework) return plan.status === 'AWAITING_ASSEMBLY';
+  return true;
 };
+
 
 const workOrder = (status: string | null) => {
   const index = WORK_ORDER.indexOf(status ?? '');
@@ -74,8 +76,13 @@ export function PlanOverview({
   onEdit,
   onDelete,
   onDeleteTask,
+  limit,
+  moreLink,
 }: {
   plans: DatePlan[];
+  /** Show only this many groups (the ones with work left first), with a link to the rest. */
+  limit?: number;
+  moreLink?: string;
   /** Box reports of the plans: shown inside their production task. */
   boxes?: BoxReport[];
   /** The day shown: tasks planned for another day are marked with their date. */
@@ -89,6 +96,9 @@ export function PlanOverview({
 }) {
   const withActions = Boolean(onEdit || onDelete);
   const [filter, setFilter] = useState<StateFilter>('all');
+  // A parcel's size is the order's quantity, not the sum of its stages.
+  const hasRework = plans.some((plan) => plan.rework);
+  const orders = useQuery({ queryKey: keys.orders, queryFn: ordersApi.list, enabled: hasRework, staleTime: 60_000 });
 
   const groups = useMemo<Group[]>(() => {
     const map = new Map<string, DatePlan[]>();
@@ -96,7 +106,9 @@ export function PlanOverview({
     return [...map.entries()]
       .map(([key, all]) => {
         const first = all[0];
-        const task = (tasks ?? []).find((t) => t.id === first.productionTaskId) ?? null;
+        const taskId = all.find((p) => p.productionTaskId != null)?.productionTaskId;
+        const task = (tasks ?? []).find((t) => t.id === taskId) ?? null;
+        const order = first.rework ? (orders.data ?? []).find((o) => o.id === first.orderRequestId) : undefined;
         const ids = new Set(all.map((p) => p.id));
         const taskBoxes = (boxes ?? []).filter((box) => box.datePlanId != null && ids.has(box.datePlanId));
         const qty = (p: DatePlan) => p.actualQuantity ?? p.quantity ?? 0;
@@ -127,8 +139,11 @@ export function PlanOverview({
           boxNumbers,
           boxes: taskBoxes,
           boxed: taskBoxes.reduce((sum, box) => sum + (box.quantity ?? 0), 0),
-          // A production task is done box by box at its last operation; its total is what the admin set.
-          total: task ? task.quantity : all.reduce((sum, p) => sum + (p.quantity ?? 0), 0),
+          // Done box by box at the last step; the total is what the admin set or the parcel holds.
+          total: task
+            ? task.quantity
+            : (order?.quantity ??
+              all.filter((p) => !p.rework || p.status === all[0].status).reduce((sum, p) => sum + (p.quantity ?? 0), 0)),
           done: all.filter((p) => p.completed && isFinal(p, task)).reduce((sum, p) => sum + qty(p), 0),
           active: all.filter((p) => p.started && !p.completed && isFinal(p, task)).reduce((sum, p) => sum + (p.quantity ?? 0), 0),
           waitingCount: all.filter((p) => stateOf(p) === 'waiting').length,
@@ -141,7 +156,7 @@ export function PlanOverview({
         Number(a.waitingCount + a.activeCount === 0) - Number(b.waitingCount + b.activeCount === 0) ||
         a.title.localeCompare(b.title, 'uk', { numeric: true }),
       );
-  }, [plans, boxes, tasks, filter]);
+  }, [plans, boxes, tasks, filter, orders.data]);
 
   const [expanded, setExpanded] = useState<string[]>([]);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
@@ -163,6 +178,7 @@ export function PlanOverview({
       <Accordion multiple variant="separated" radius="lg" value={expanded} onChange={setExpanded} chevronPosition="right">
         {groups
           .filter((group) => group.items.length > 0)
+          .slice(0, limit)
           .map((group) => {
             const color = group.rework ? 'orange' : (WORK_COLORS[group.items[0]?.status ?? ''] ?? 'brand');
             const rows = showAll[group.key] ? group.items : group.items.slice(0, ROWS_PER_GROUP);
@@ -181,10 +197,16 @@ export function PlanOverview({
                         <Text fw={700}>
                           · {group.done} / {group.total} шт
                         </Text>
-                        {!group.rework && (
+                        {!group.rework ? (
                           <Text size="sm" c="dimmed">
                             коробок {group.boxNumbers.size} · з діапазонами {group.boxed} шт
                           </Text>
+                        ) : (
+                          group.task && (
+                            <Text size="sm" c="dimmed">
+                              коробок {group.boxNumbers.size}
+                            </Text>
+                          )
                         )}
                       </Group>
                       <Group gap={6}>
@@ -213,7 +235,7 @@ export function PlanOverview({
                         {rows.map((plan) => (
                           <Table.Tr key={plan.id}>
                             <Table.Td>
-                              {plan.status ? (
+                              {plan.status && !plan.operationName ? (
                                 <WorkBadge status={plan.status} />
                               ) : (
                                 <Group gap={6} wrap="nowrap">
@@ -280,6 +302,11 @@ export function PlanOverview({
             );
           })}
       </Accordion>
+      {limit != null && groups.filter((group) => group.items.length > 0).length > limit && moreLink && (
+        <Button component={Link} to={moreLink} variant="subtle" size="xs" style={{ alignSelf: 'flex-start' }}>
+          Показати всі ({groups.filter((group) => group.items.length > 0).length})
+        </Button>
+      )}
     </Stack>
   );
 }

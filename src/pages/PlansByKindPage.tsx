@@ -70,14 +70,21 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
       {plans.isLoading ? (
         <Skeleton height={240} radius="lg" />
       ) : list.length ? (
-        <PlanOverview plans={list} day={day} boxes={boxes.data} tasks={tasks.data} onDeleteTask={(task: ProductionTask) => removeTask(task.id, `Завдання №${task.id} · ${task.productName}`)} onEdit={setEditing} onDelete={removePlan} />
+        <PlanOverview plans={list} day={day} boxes={boxes.data} tasks={tasks.data} onDeleteTask={(task: ProductionTask) =>
+            removeTask(
+              task.id,
+              task.orderRequestId
+                ? `Посилка №${task.trackingNumberIn ?? task.orderRequestId} · ${task.productName}`
+                : `Завдання №${task.id} · ${task.productName}`,
+            )
+          } onEdit={setEditing} onDelete={removePlan} />
       ) : (
         <EmptyState icon={<IconCalendarOff size={32} stroke={1.5} />} text={text.empty} />
       )}
-      {editing === 'new' && !rework && <ProductionTaskForm defaultDate={day} onClose={() => setEditing(null)} />}
-      {editing && !(editing === 'new' && !rework) && (
+      {editing === 'new' && <ProductionTaskForm defaultDate={day} rework={rework} onClose={() => setEditing(null)} />}
+      {editing && editing !== 'new' && (
         <PlanForm
-          plan={editing === 'new' ? null : editing}
+          plan={editing}
           defaultDate={day}
           kind={kind}
           onClose={() => setEditing(null)}

@@ -224,18 +224,24 @@ export interface ProductionTask {
   startDate: string;
   productId: number;
   productName: string;
+  /** Rework task: the client's parcel. Null for production. */
+  orderRequestId?: number | null;
+  trackingNumberIn?: number | null;
   clientId: number | null;
   clientName: string | null;
   quantity: number;
   partSize: number | null;
   comment: string | null;
-  operations: { id: number; name: string }[];
+  operations: { id: number; name: string; workerRole?: string | null }[];
   createdAt: string;
 }
 
 export interface ProductionTaskSave {
   startDate: string;
-  productId: number;
+  /** Production: required. Rework: taken from the parcel. */
+  productId: number | null;
+  /** Rework task: the client's parcel; product and customer come from it. */
+  orderRequestId?: number | null;
   clientId: number | null;
   quantity: number;
   partSize: number | null;
