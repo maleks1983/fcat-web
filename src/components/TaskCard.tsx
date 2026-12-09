@@ -39,8 +39,6 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
     success: 'Завдання взято в роботу',
   });
 
-  const firmware = [plan.firmwareName, plan.c0FirmwareName, plan.g0FirmwareName].filter(Boolean);
-
   return (
     <Card withBorder padding="md" radius="lg">
       <Group justify="space-between" align="flex-start" wrap="nowrap" mb="xs">
@@ -81,9 +79,9 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
       </Group>
 
       <Stack gap={2} mb="sm">
-        {firmware.length > 0 && (
+        {plan.testType && (
           <Text size="sm" c="dimmed">
-            Прошивка: {firmware.join(', ')}
+            Тип тестування: {plan.testType === 'SPECIAL' ? 'спецтест' : 'звичайний тест'}
           </Text>
         )}
         {plan.middlePositionTest && (
