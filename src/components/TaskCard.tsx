@@ -23,6 +23,7 @@ import {
 import { keys, plansApi } from '../api/endpoints';
 import type { DatePlan } from '../api/types';
 import { WorkBadge } from './common';
+import { Comment } from './Comment';
 import { formatDateTime, formatTime } from '../lib/format';
 import { useAction } from '../lib/mutations';
 
@@ -96,9 +97,7 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
           </Anchor>
         )}
         {plan.comment && (
-          <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-            {plan.comment}
-          </Text>
+          <Comment text={plan.comment} lines={0} />
         )}
         {mode === 'active' && plan.startedAt && (
           <Text size="xs" c="dimmed">

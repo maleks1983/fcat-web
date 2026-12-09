@@ -22,6 +22,7 @@ import dayjs from 'dayjs';
 import { adminApi, keys, ordersApi, plansApi, productsApi } from '../../api/endpoints';
 import { WORK_LABELS } from '../../lib/labels';
 import type { DatePlan, DatePlanSave } from '../../api/types';
+import { Comment } from '../../components/Comment';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
 import { RowActions, WorkBadge } from '../../components/common';
@@ -192,11 +193,14 @@ export function PlansSection() {
       hidden: true,
       label: 'Коментар',
       editor: { type: 'textarea' },
-      render: (p) => (
-        <Text size="sm" lineClamp={2} maw={240}>
-          {p.comment || '—'}
-        </Text>
-      ),
+      render: (p) =>
+        p.comment ? (
+          <Comment text={p.comment} maw={280} />
+        ) : (
+          <Text size="sm" c="dimmed">
+            —
+          </Text>
+        ),
       hideOnMobile: true,
     },
   ];
