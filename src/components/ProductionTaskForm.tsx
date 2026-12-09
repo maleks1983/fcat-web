@@ -17,7 +17,7 @@ import {
 import { DateInput } from '@mantine/dates';
 import { IconGripVertical, IconPlayerPlay, IconX } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { adminApi, keys, productionTasksApi, productsApi } from '../api/endpoints';
+import { adminApi, keys, operationsApi, productionTasksApi, productsApi } from '../api/endpoints';
 import type { Operation } from '../api/types';
 import { toIsoDate } from '../lib/format';
 import { ROLE_LABELS } from '../lib/labels';
@@ -38,6 +38,7 @@ function splitQuantity(quantity: number, partSize: number | null): number[] {
  */
 export function ProductionTaskForm({ defaultDate, onClose }: { defaultDate: string; onClose: () => void }) {
   const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
+  const allOperations = useQuery({ queryKey: [...keys.operations, 'active'], queryFn: () => operationsApi.list(true) });
   const clients = useQuery({ queryKey: ['clients', 'admin'], queryFn: adminApi.clients, staleTime: 60_000 });
 
   const [startDate, setStartDate] = useState<Date | null>(dayjs(defaultDate).toDate());
@@ -52,6 +53,10 @@ export function ProductionTaskForm({ defaultDate, onClose }: { defaultDate: stri
 
   const product = (products.data ?? []).find((p) => String(p.id) === productId);
   const available = (product?.operations ?? []).filter((op) => !chosen.some((c) => c.id === op.id));
+  // Any other operation from «Довідники → Операції» can be added too.
+  const extraOptions = (allOperations.data ?? [])
+    .filter((op) => !chosen.some((c) => c.id === op.id) && !(product?.operations ?? []).some((p) => p.id === op.id))
+    .map((op) => ({ value: String(op.id), label: op.name }));
   const parts = splitQuantity(Number(quantity) || 0, partSize === '' ? null : Number(partSize));
 
   const productOptions = useMemo(
@@ -156,7 +161,7 @@ export function ProductionTaskForm({ defaultDate, onClose }: { defaultDate: stri
             </Text>
             {product.operations.length === 0 ? (
               <Text size="sm" c="dimmed">
-                У цього продукту немає операцій. Додайте їх у «Довідники → Продукти».
+                У цього продукту немає своїх операцій: додайте потрібні з довідника нижче.
               </Text>
             ) : (
               <Group gap={6}>
@@ -175,6 +180,17 @@ export function ProductionTaskForm({ defaultDate, onClose }: { defaultDate: stri
                 ))}
               </Group>
             )}
+            <Select
+              placeholder="Додати іншу операцію з довідника"
+              searchable
+              data={extraOptions}
+              value={null}
+              onChange={(value) => {
+                const op = (allOperations.data ?? []).find((o) => String(o.id) === value);
+                if (op) setChosen((list) => [...list, op]);
+              }}
+              nothingFoundMessage="Операцію не знайдено"
+            />
             {chosen.length > 0 && (
               <Stack gap={4}>
                 {chosen.map((op, index) => (
