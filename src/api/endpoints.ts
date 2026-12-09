@@ -17,6 +17,8 @@ import type {
   ClientType,
   DatePlan,
   DatePlanSave,
+  ProductionTask,
+  ProductionTaskSave,
   Firmware,
   FirmwareSave,
   FlashedSummary,
@@ -130,6 +132,12 @@ export const boardTypesApi = {
   create: (dto: BoardTypeSave) => api.post<BoardType>('/api/board-types', dto),
   update: (id: number, dto: BoardTypeSave) => api.put<BoardType>(`/api/board-types/${id}`, dto),
   remove: (id: number) => api.delete(`/api/board-types/${id}`),
+};
+
+export const productionTasksApi = {
+  list: (ids: number[]) => api.get<ProductionTask[]>('/api/production-tasks', { ids }),
+  create: (dto: ProductionTaskSave) => api.post<ProductionTask>('/api/production-tasks', dto),
+  remove: (id: number) => api.delete(`/api/production-tasks/${id}`),
 };
 
 export const plansApi = {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Accordion, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text } from '@mantine/core';
-import type { BoxReport, DatePlan } from '../api/types';
+import type { BoxReport, DatePlan, ProductionTask } from '../api/types';
 import { RowActions, WorkBadge } from './common';
 import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
 import { formatDate, formatDateTime, formatTime } from '../lib/format';
@@ -20,9 +20,13 @@ function StateBadge({ plan }: { plan: DatePlan }) {
   return <Badge color="gray" variant="light" tt="none">Очікує</Badge>;
 }
 
-/** Rework boxes are grouped by the client's parcel (order), production boxes by the admin's task. */
+/** Rework is grouped by the client's parcel (order), production by the production task. */
 const groupKey = (plan: DatePlan) =>
-  plan.rework ? `parcel:${plan.orderRequestId}` : `task:${plan.taskId ?? plan.id}`;
+  plan.rework
+    ? `parcel:${plan.orderRequestId}`
+    : plan.productionTaskId
+      ? `task:${plan.productionTaskId}`
+      : `plan:${plan.id}`;
 
 const workOrder = (status: string | null) => {
   const index = WORK_ORDER.indexOf(status ?? '');
@@ -35,6 +39,8 @@ interface Group {
   /** Parcel number (rework) or task number (production). */
   title: string;
   productName: string | null;
+  /** Production task header, when the parts belong to one. */
+  task: ProductionTask | null;
   items: DatePlan[];
   /** Boxes the flashers packed for this task (production). */
   boxes: BoxReport[];
@@ -56,14 +62,20 @@ export function PlanOverview({
   plans,
   day,
   boxes,
+  tasks,
   onEdit,
   onDelete,
+  onDeleteTask,
 }: {
   plans: DatePlan[];
   /** Box reports of the plans: shown inside their production task. */
   boxes?: BoxReport[];
   /** The day shown: tasks planned for another day are marked with their date. */
   day?: string;
+  /** Production tasks the plans are parts of: their headers. */
+  tasks?: ProductionTask[];
+  /** Deletes a whole production task with its parts. */
+  onDeleteTask?: (task: ProductionTask) => void;
   onEdit?: (plan: DatePlan) => void;
   onDelete?: (plan: DatePlan) => void;
 }) {
@@ -76,6 +88,7 @@ export function PlanOverview({
     return [...map.entries()]
       .map(([key, all]) => {
         const first = all[0];
+        const task = (tasks ?? []).find((t) => t.id === first.productionTaskId) ?? null;
         const ids = new Set(all.map((p) => p.id));
         const taskBoxes = (boxes ?? []).filter((box) => box.datePlanId != null && ids.has(box.datePlanId));
         const qty = (p: DatePlan) => p.actualQuantity ?? p.quantity ?? 0;
@@ -87,8 +100,9 @@ export function PlanOverview({
           rework: Boolean(first.rework),
           title: first.rework
             ? `Посилка №${first.trackingNumberIn ?? first.orderRequestId}`
-            : `Завдання №${first.taskId ?? first.id}`,
+            : `Завдання №${first.productionTaskId ?? first.id}`,
           productName: first.productName,
+          task,
           items,
           boxes: taskBoxes,
           boxed: taskBoxes.reduce((sum, box) => sum + (box.quantity ?? 0), 0),
@@ -105,7 +119,7 @@ export function PlanOverview({
         Number(a.waitingCount + a.activeCount === 0) - Number(b.waitingCount + b.activeCount === 0) ||
         a.title.localeCompare(b.title, 'uk', { numeric: true }),
       );
-  }, [plans, boxes, filter]);
+  }, [plans, boxes, tasks, filter]);
 
   const [expanded, setExpanded] = useState<string[]>([]);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
@@ -170,6 +184,7 @@ export function PlanOverview({
                   </Stack>
                 </Accordion.Control>
                 <Accordion.Panel>
+                  {group.task && <TaskHeader task={group.task} onDelete={onDeleteTask} />}
                   <Table.ScrollContainer minWidth={0}>
                     <Table verticalSpacing={6} highlightOnHover className="fit-table" data-scroll>
                       <Table.Tbody>
@@ -179,7 +194,7 @@ export function PlanOverview({
                               {plan.status ? (
                                 <WorkBadge status={plan.status} />
                               ) : (
-                                <Text size="sm">{plan.id === (plan.taskId ?? plan.id) ? 'Завдання' : 'Передана частина'}</Text>
+                                <Text size="sm">Частина</Text>
                               )}
                               {day && plan.planDate !== day && (
                                 <Text size="xs" c="dimmed">
@@ -235,6 +250,48 @@ export function PlanOverview({
           })}
       </Accordion>
     </Stack>
+  );
+}
+
+/** What the admin set when starting the production task: customer, operations, parts. */
+function TaskHeader({ task, onDelete }: { task: ProductionTask; onDelete?: (task: ProductionTask) => void }) {
+  return (
+    <Group justify="space-between" align="flex-start" mb="xs" wrap="wrap" gap="xs">
+      <Stack gap={2}>
+        <Text size="sm">
+          <Text span c="dimmed">
+            Початок:
+          </Text>{' '}
+          {formatDate(task.startDate)} ·{' '}
+          <Text span c="dimmed">
+            Замовник:
+          </Text>{' '}
+          {task.clientName ?? '—'} ·{' '}
+          <Text span c="dimmed">
+            Частини:
+          </Text>{' '}
+          {task.partSize ? `по ${task.partSize} шт` : 'одна'}
+        </Text>
+        {task.operations.length > 0 && (
+          <Text size="sm">
+            <Text span c="dimmed">
+              Операції:
+            </Text>{' '}
+            {task.operations.map((op) => op.name).join(' → ')}
+          </Text>
+        )}
+        {task.comment && (
+          <Text size="sm" c="dimmed">
+            {task.comment}
+          </Text>
+        )}
+      </Stack>
+      {onDelete && (
+        <Button variant="subtle" color="red" size="xs" onClick={() => onDelete(task)}>
+          Видалити завдання
+        </Button>
+      )}
+    </Group>
   );
 }
 
