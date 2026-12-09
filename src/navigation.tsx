@@ -66,8 +66,8 @@ export const NAV: NavEntry[] = [
       },
       {
         path: '/production/work',
-        label: 'Виконана робота',
-        short: 'Виконано',
+        label: 'Прошиті плати',
+        short: 'Прошито',
         icon: <IconChartBar size={20} />,
         roles: ['ADMIN'],
       },

@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, Group, Progress, SegmentedControl, SimpleGrid, Skeleton, Stack, Table, Text, Title } from '@mantine/core';
-import { DateInput, DatePickerInput, MonthPickerInput } from '@mantine/dates';
+import { DatePickerInput } from '@mantine/dates';
 import { IconCalendar, IconCpu, IconUsersGroup } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { productionWorkApi } from '../api/endpoints';
-import { Report } from './worklog/CompletionReport';
 import type { FlashingWork } from '../api/types';
 import { PageHeader, StatCard } from '../components/common';
 import { EmptyState } from '../components/Section';
@@ -31,88 +30,18 @@ function totals(rows: FlashingWork[], key: (row: FlashingWork) => string) {
   return [...map.entries()].sort((a, b) => b[1] - a[1]);
 }
 
-type Tab = 'norms' | 'flashing';
-
-const NO_SHIFTS = new Map<string, number>();
-
 /**
- * Work done in production, counted like the rework work journal: completed boxes of production
- * tasks per worker and operation by the norms; and the boards flashed, from the flashers' records.
+ * Boards flashed, from the flashers' records: per worker, per day and per firmware, over a chosen
+ * period. Production work by the norms is in «Журнал роботи → Продакшн».
  */
 export default function ProductionWorkPage() {
-  const [tab, setTab] = useState<Tab>('norms');
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Виконана робота"
-        description="Робота у продакшні: операції завдань за нормативом, як у журналі роботи переробок, і прошиті плати"
+        title="Прошиті плати"
+        description="Скільки плат прошито за записами прошивальників. Роботу продакшну за нормативом дивіться в «Журнал роботи → Продакшн»."
       />
-      <SegmentedControl
-        value={tab}
-        onChange={(value) => setTab(value as Tab)}
-        data={[
-          { value: 'norms', label: 'Норматив' },
-          { value: 'flashing', label: 'Прошиті плати' },
-        ]}
-        style={{ alignSelf: 'flex-start' }}
-      />
-      {tab === 'norms' ? <NormsTab /> : <FlashingTab />}
-    </Stack>
-  );
-}
-
-/** Completed production boxes per worker and operation, for a day and its month. */
-function NormsTab() {
-  const [day, setDay] = useState(today());
-  const [month, setMonth] = useState(dayjs().format('YYYY-MM'));
-  const monthStart = dayjs(`${month}-01`);
-  const monthFrom = monthStart.format('YYYY-MM-DD');
-  const monthTo = monthStart.endOf('month').format('YYYY-MM-DD');
-  const daily = useQuery({
-    queryKey: ['production-work', 'completion', day, day],
-    queryFn: () => productionWorkApi.completion(day, day),
-  });
-  const monthly = useQuery({
-    queryKey: ['production-work', 'completion', monthFrom, monthTo],
-    queryFn: () => productionWorkApi.completion(monthFrom, monthTo),
-  });
-  const [worker, setWorker] = useState<string | null>(null);
-
-  return (
-    <Stack gap="lg">
-      <Group gap="md" align="flex-end" wrap="wrap">
-        <DateInput
-          label="День"
-          value={dayjs(day).toDate()}
-          onChange={(value) => value && setDay(dayjs(value).format('YYYY-MM-DD'))}
-          valueFormat="dd, DD MMM YYYY"
-          w={180}
-        />
-        <MonthPickerInput
-          label="Місяць"
-          value={monthStart.toDate()}
-          onChange={(value) => value && setMonth(dayjs(value).format('YYYY-MM'))}
-          valueFormat="MMMM YYYY"
-          w={170}
-          styles={{ input: { textTransform: 'capitalize' } }}
-        />
-      </Group>
-      <Report
-        title={`За день: ${formatDate(day)}`}
-        rows={daily.data}
-        loading={daily.isLoading}
-        worker={worker}
-        worked={NO_SHIFTS}
-        onWorker={(name) => setWorker(worker === name ? null : name)}
-      />
-      <Report
-        title={`За місяць: ${monthStart.format('MMMM YYYY').replace(/^./, (c) => c.toUpperCase())}`}
-        rows={monthly.data}
-        loading={monthly.isLoading}
-        worker={worker}
-        worked={NO_SHIFTS}
-        onWorker={(name) => setWorker(worker === name ? null : name)}
-      />
+      <FlashingTab />
     </Stack>
   );
 }

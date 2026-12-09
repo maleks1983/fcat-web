@@ -25,7 +25,13 @@ import {
   IconUsers,
 } from "@tabler/icons-react";
 import dayjs from "dayjs";
-import { journalApi, keys, shiftsApi, usersApi } from "../api/endpoints";
+import {
+  journalApi,
+  keys,
+  productionWorkApi,
+  shiftsApi,
+  usersApi,
+} from "../api/endpoints";
 import type { User, WorkShift } from "../api/types";
 import { WORKER_ROLES } from "../auth/auth";
 import { DataTable } from "../components/DataTable";
@@ -43,7 +49,7 @@ import { ShiftForm } from "./admin/ShiftsSection";
 import { Report } from "./worklog/CompletionReport";
 import { CloseShiftButton, StartShiftButton } from "./worklog/ShiftActions";
 
-type Tab = "actual" | "normative";
+type Tab = "actual" | "normative" | "production";
 
 const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
@@ -51,12 +57,14 @@ const capitalize = (text: string) =>
 /** Work log: the hours actually worked (shifts) and the work done measured by the norms. */
 export default function WorkLogPage() {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get("tab") === "normative" ? "normative" : "actual";
+  const tabParam = params.get("tab");
+  const tab: Tab =
+    tabParam === "normative" || tabParam === "production" ? tabParam : "actual";
   const worker = params.get("worker");
 
   const show = (next: Tab, nextWorker: string | null = worker) => {
     const search = new URLSearchParams();
-    if (next === "normative") search.set("tab", next);
+    if (next !== "actual") search.set("tab", next);
     if (nextWorker) search.set("worker", nextWorker);
     setParams(search, { replace: true });
   };
@@ -73,6 +81,7 @@ export default function WorkLogPage() {
         data={[
           { value: "actual", label: "Фактично" },
           { value: "normative", label: "Норматив" },
+          { value: "production", label: "Продакшн" },
         ]}
         style={{ alignSelf: "flex-start" }}
       />
@@ -80,8 +89,10 @@ export default function WorkLogPage() {
         <ActualTab onWorker={(name) => show("normative", name)} />
       ) : (
         <NormativeTab
+          key={tab}
+          production={tab === "production"}
           worker={worker}
-          onWorker={(name) => show("normative", name)}
+          onWorker={(name) => show(tab, name)}
         />
       )}
     </Stack>
@@ -322,10 +333,16 @@ function ActualTab({ onWorker }: { onWorker: (name: string) => void }) {
 
 /* ─────────────────────────── Норматив ─────────────────────────── */
 
+/**
+ * Work done by the norms for a day and its month. Rework comes from the work journal (with the
+ * operations' coefficients); production from the boxes of production tasks, by the plain norm.
+ */
 function NormativeTab({
+  production = false,
   worker,
   onWorker,
 }: {
+  production?: boolean;
   worker: string | null;
   onWorker: (name: string | null) => void;
 }) {
@@ -335,13 +352,17 @@ function NormativeTab({
   const monthFrom = monthStart.format("YYYY-MM-DD");
   const monthTo = monthStart.endOf("month").format("YYYY-MM-DD");
 
+  const completion = production
+    ? productionWorkApi.completion
+    : journalApi.completion;
+  const scope = production ? "production" : "all";
   const daily = useQuery({
-    queryKey: keys.journal("all", day, day),
-    queryFn: () => journalApi.completion(day, day),
+    queryKey: keys.journal(scope, day, day),
+    queryFn: () => completion(day, day),
   });
   const monthly = useQuery({
-    queryKey: keys.journal("all", monthFrom, monthTo),
-    queryFn: () => journalApi.completion(monthFrom, monthTo),
+    queryKey: keys.journal(scope, monthFrom, monthTo),
+    queryFn: () => completion(monthFrom, monthTo),
   });
   const shifts = useQuery({
     queryKey: keys.shifts("all"),
@@ -350,17 +371,19 @@ function NormativeTab({
   const monthInfo = useQuery({
     queryKey: keys.journal("month", month),
     queryFn: () => journalApi.month(month),
+    enabled: !production,
   });
   const closeMonth = useAction(() => journalApi.closeMonth(month), {
     invalidate: [["journal"]],
     success: "Місяць перераховано",
   });
-  const closedAt = monthInfo.data?.closedAt ?? null;
+  const closedAt = production ? null : (monthInfo.data?.closedAt ?? null);
   const isPast = month < dayjs().format("YYYY-MM");
 
-  // Hours worked per person, for the "норма" percentage.
+  // Hours worked per person, for the "норма" percentage (rework only: production is apart).
   const worked = (from: string, to: string) => {
     const map = new Map<string, number>();
+    if (production) return map;
     for (const shift of shifts.data ?? []) {
       if (shift.workDate < from || shift.workDate > to || !shift.userName)
         continue;
@@ -451,7 +474,7 @@ function NormativeTab({
       )}
 
       <Report
-        title={`За день: ${dayjs(day).format("DD.MM.YYYY")}`}
+        title={`${production ? "Продакшн за день" : "За день"}: ${dayjs(day).format("DD.MM.YYYY")}`}
         rows={daily.data}
         loading={daily.isLoading}
         worker={worker}
@@ -459,7 +482,7 @@ function NormativeTab({
         onWorker={onWorker}
       />
       <Report
-        title={`За місяць: ${capitalize(monthStart.format("MMMM YYYY"))}`}
+        title={`${production ? "Продакшн за місяць" : "За місяць"}: ${capitalize(monthStart.format("MMMM YYYY"))}`}
         rows={monthly.data}
         loading={monthly.isLoading}
         worker={worker}
@@ -475,7 +498,7 @@ function NormativeTab({
         }
         onWorker={onWorker}
         aside={
-          isPast && monthInfo.data ? (
+          isPast && monthInfo.data && !production ? (
             <Group gap="xs">
               {closedAt ? (
                 <Tooltip label="Підсумки записано й більше не перераховуються щоразу. Після виправлень заднім числом натисніть «Перерахувати».">
