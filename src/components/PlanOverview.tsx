@@ -28,6 +28,12 @@ const groupKey = (plan: DatePlan) =>
       ? `task:${plan.productionTaskId}`
       : `plan:${plan.id}`;
 
+/** Whether the plan is the task's last operation (or the task has no operations). */
+const isFinal = (plan: DatePlan, task: ProductionTask | null) => {
+  const last = task?.operations[task.operations.length - 1];
+  return !last || plan.operationId == null || plan.operationId === last.id;
+};
+
 const workOrder = (status: string | null) => {
   const index = WORK_ORDER.indexOf(status ?? '');
   return index < 0 ? 99 : index;
@@ -42,6 +48,8 @@ interface Group {
   /** Production task header, when the parts belong to one. */
   task: ProductionTask | null;
   items: DatePlan[];
+  /** Box number inside the task (1..n) by the box id. */
+  boxNumbers: Map<number, number>;
   /** Boxes the flashers packed for this task (production). */
   boxes: BoxReport[];
   boxed: number;
@@ -92,9 +100,21 @@ export function PlanOverview({
         const ids = new Set(all.map((p) => p.id));
         const taskBoxes = (boxes ?? []).filter((box) => box.datePlanId != null && ids.has(box.datePlanId));
         const qty = (p: DatePlan) => p.actualQuantity ?? p.quantity ?? 0;
+        // Production boxes are numbered 1..n inside their task; operations follow the task's order.
+        const boxNumbers = new Map(
+          [...new Set(all.map((p) => p.boxId ?? p.id))].sort((a, b) => a - b).map((id, i) => [id, i + 1]),
+        );
+        const opOrder = (p: DatePlan) => task?.operations.findIndex((op) => op.id === p.operationId) ?? -1;
         const items = all
           .filter((p) => filter === 'all' || stateOf(p) === filter)
-          .sort((a, b) => workOrder(a.status) - workOrder(b.status) || a.planDate.localeCompare(b.planDate) || a.id - b.id);
+          .sort(
+            (a, b) =>
+              (boxNumbers.get(a.boxId ?? a.id) ?? 0) - (boxNumbers.get(b.boxId ?? b.id) ?? 0) ||
+              opOrder(a) - opOrder(b) ||
+              workOrder(a.status) - workOrder(b.status) ||
+              a.planDate.localeCompare(b.planDate) ||
+              a.id - b.id,
+          );
         return {
           key,
           rework: Boolean(first.rework),
@@ -104,11 +124,13 @@ export function PlanOverview({
           productName: first.productName,
           task,
           items,
+          boxNumbers,
           boxes: taskBoxes,
           boxed: taskBoxes.reduce((sum, box) => sum + (box.quantity ?? 0), 0),
-          total: all.reduce((sum, p) => sum + (p.quantity ?? 0), 0),
-          done: all.filter((p) => p.completed).reduce((sum, p) => sum + qty(p), 0),
-          active: all.filter((p) => p.started && !p.completed).reduce((sum, p) => sum + (p.quantity ?? 0), 0),
+          // A production task is done box by box at its last operation; its total is what the admin set.
+          total: task ? task.quantity : all.reduce((sum, p) => sum + (p.quantity ?? 0), 0),
+          done: all.filter((p) => p.completed && isFinal(p, task)).reduce((sum, p) => sum + qty(p), 0),
+          active: all.filter((p) => p.started && !p.completed && isFinal(p, task)).reduce((sum, p) => sum + (p.quantity ?? 0), 0),
           waitingCount: all.filter((p) => stateOf(p) === 'waiting').length,
           activeCount: all.filter((p) => stateOf(p) === 'active').length,
           doneCount: all.filter((p) => stateOf(p) === 'done').length,
@@ -161,7 +183,7 @@ export function PlanOverview({
                         </Text>
                         {!group.rework && (
                           <Text size="sm" c="dimmed">
-                            у коробках {group.boxed} шт · коробок {group.boxes.length}
+                            коробок {group.boxNumbers.size} · з діапазонами {group.boxed} шт
                           </Text>
                         )}
                       </Group>
@@ -194,7 +216,16 @@ export function PlanOverview({
                               {plan.status ? (
                                 <WorkBadge status={plan.status} />
                               ) : (
-                                <Text size="sm">Частина</Text>
+                                <Group gap={6} wrap="nowrap">
+                                  <Text size="sm" fw={500}>
+                                    Коробка {group.boxNumbers.get(plan.boxId ?? plan.id)}
+                                  </Text>
+                                  {plan.operationName && (
+                                    <Badge variant="light" color="gray" tt="none">
+                                      {plan.operationName}
+                                    </Badge>
+                                  )}
+                                </Group>
                               )}
                               {day && plan.planDate !== day && (
                                 <Text size="xs" c="dimmed">
@@ -233,7 +264,7 @@ export function PlanOverview({
                       </Table.Tbody>
                     </Table>
                   </Table.ScrollContainer>
-                  {!group.rework && <TaskBoxes boxes={group.boxes} />}
+                  {!group.rework && <TaskBoxes boxes={group.boxes} plans={group.items} numbers={group.boxNumbers} />}
                   {group.items.length > ROWS_PER_GROUP && (
                     <Button
                       variant="subtle"
@@ -296,24 +327,37 @@ function TaskHeader({ task, onDelete }: { task: ProductionTask; onDelete?: (task
 }
 
 /** The boxes a flasher packed for a production task: number, quantity, serial ranges. */
-function TaskBoxes({ boxes }: { boxes: BoxReport[] }) {
+function TaskBoxes({
+  boxes,
+  plans,
+  numbers,
+}: {
+  boxes: BoxReport[];
+  plans: DatePlan[];
+  numbers: Map<number, number>;
+}) {
+  const boxOf = (box: BoxReport) => {
+    const plan = plans.find((p) => p.id === box.datePlanId);
+    return plan ? numbers.get(plan.boxId ?? plan.id) : undefined;
+  };
   if (!boxes.length) {
     return (
       <Text size="sm" c="dimmed" mt="xs">
-        Коробок ще немає: їх формує прошивальник
+        Діапазонів ще немає: їх задає прошивальник
       </Text>
     );
   }
   return (
     <Stack gap={4} mt="sm">
       <Text size="sm" fw={600}>
-        Коробки
+        Діапазони від прошивальника
       </Text>
       <Table.ScrollContainer minWidth={0}>
         <Table verticalSpacing={4} className="fit-table" data-scroll>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>№</Table.Th>
+              <Table.Th>Коробка</Table.Th>
+              <Table.Th>№ у прошивальника</Table.Th>
               <Table.Th ta="right">Шт</Table.Th>
               <Table.Th>Діапазони</Table.Th>
               <Table.Th>Прошивальник</Table.Th>
@@ -323,7 +367,8 @@ function TaskBoxes({ boxes }: { boxes: BoxReport[] }) {
           <Table.Tbody>
             {boxes.map((box) => (
               <Table.Tr key={`${box.boxNumber}-${box.createdAt}`}>
-                <Table.Td fw={600}>{box.boxNumber}</Table.Td>
+                <Table.Td fw={600}>{boxOf(box) ?? '—'}</Table.Td>
+                <Table.Td>{box.boxNumber}</Table.Td>
                 <Table.Td ta="right">{box.quantity ?? '—'}</Table.Td>
                 <Table.Td>
                   <Text size="sm" ff="monospace">

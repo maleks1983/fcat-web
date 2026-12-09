@@ -181,6 +181,9 @@ export interface DatePlan {
   boxId: number | null;
   /** The production task this plan is a part of (parts split or carried over keep it). */
   productionTaskId: number | null;
+  /** Operation the production box is at (production tasks only). */
+  operationId?: number | null;
+  operationName?: string | null;
   planDate: string;
   productId: number | null;
   productName: string | null;
