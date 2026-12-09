@@ -65,7 +65,7 @@ export function PlansSection() {
 
   const plans = useQuery({
     queryKey: keys.plans('admin', scope === 'day' ? date : 'all'),
-    queryFn: () => plansApi.list(scope === 'day' ? { date } : {}),
+    queryFn: () => plansApi.list(scope === 'day' ? { day: date } : {}),
   });
   const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
   const orders = useQuery({ queryKey: keys.orders, queryFn: ordersApi.list });
