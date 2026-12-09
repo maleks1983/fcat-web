@@ -64,11 +64,26 @@ To use nginx without Docker, take the `server` block from `deploy/nginx.conf.tem
 ```bash
 npm run typecheck   # TypeScript 7 (tsc --noEmit)
 npm run lint        # ESLint
+npm test            # Vitest: calculations in src/lib (*.test.ts)
 ```
 
-GitHub Actions runs typecheck, lint and build on every pull request and on pushes to `master` (`.github/workflows/ci.yml`).
+GitHub Actions runs typecheck, lint, tests and build on every pull request and on pushes to `master` (`.github/workflows/ci.yml`).
 
 TypeScript 7 has no JavaScript API yet, so typescript-eslint cannot use it. The project therefore installs two compilers: `typescript7` (an npm alias of TypeScript 7) for typechecking and the build, and `typescript` 6.0 only for ESLint. Once typescript-eslint supports TypeScript 7, drop the alias and go back to a single `typescript` dependency.
+
+## API types
+
+The types in `src/api/types.ts` are written by hand. `src/api/contract.ts` checks them at compile
+time against the backend's API description: a field the page uses that the server's DTO no longer
+has fails `npm run typecheck` with the name of the type. After a backend change:
+
+```bash
+# in fcat, with the server running locally (API_DOCS_ENABLED is on outside production)
+scripts/export-openapi.sh http://localhost:8080 ../fcat-web/src/api/openapi.json
+# here
+npm run api:types   # regenerates src/api/schema.d.ts
+npm run typecheck
+```
 
 ## Structure
 
