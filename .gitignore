@@ -7,3 +7,6 @@ dist/
 .idea/
 .DS_Store
 *.tsbuildinfo
+
+# Compiled output of src/*.tsx must never be committed: Vite would load it instead of the source.
+src/**/*.js

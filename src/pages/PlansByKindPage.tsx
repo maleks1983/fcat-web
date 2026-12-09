@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Group, Skeleton, Stack } from '@mantine/core';
+import { Button, Group, Skeleton, Stack } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { IconCalendar, IconCalendarOff } from '@tabler/icons-react';
+import { IconCalendar, IconCalendarOff, IconPlus } from '@tabler/icons-react';
 import { keys, plansApi } from '../api/endpoints';
 import { PageHeader } from '../components/common';
 import { EmptyState } from '../components/Section';
 import { PlanOverview } from '../components/PlanOverview';
+import { PlanForm } from '../components/PlanForm';
+import type { DatePlan } from '../api/types';
+import { useDelete } from '../lib/mutations';
 import { today } from '../lib/format';
 
 const KINDS = {
@@ -30,6 +33,10 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
   const plans = useQuery({ queryKey: keys.plans('date', day), queryFn: () => plansApi.list({ date: day }) });
   const rework = kind === 'customization';
   const list = (plans.data ?? []).filter((plan) => Boolean(plan.rework) === rework);
+  const [editing, setEditing] = useState<DatePlan | 'new' | null>(null);
+  const remove = useDelete(plansApi.remove, { invalidate: [['plans'], keys.orders], what: 'завдання' });
+  const removePlan = (plan: DatePlan) =>
+    remove(plan.id, rework ? `${plan.productName ?? 'Переробка'} №${plan.trackingNumberIn ?? plan.orderRequestId}` : plan.productName ?? undefined);
 
   return (
     <Stack gap={0}>
@@ -46,15 +53,26 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
               w={160}
               aria-label="День"
             />
+            <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
+              Створити завдання
+            </Button>
           </Group>
         }
       />
       {plans.isLoading ? (
         <Skeleton height={240} radius="lg" />
       ) : list.length ? (
-        <PlanOverview plans={list} />
+        <PlanOverview plans={list} onEdit={setEditing} onDelete={removePlan} />
       ) : (
         <EmptyState icon={<IconCalendarOff size={32} stroke={1.5} />} text={text.empty} />
+      )}
+      {editing && (
+        <PlanForm
+          plan={editing === 'new' ? null : editing}
+          defaultDate={day}
+          kind={kind}
+          onClose={() => setEditing(null)}
+        />
       )}
     </Stack>
   );
