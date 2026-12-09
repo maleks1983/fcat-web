@@ -20,7 +20,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Tooltip,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
@@ -35,7 +34,7 @@ import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
 import { ORDER_STATUS_LABELS, WORK_COLORS, toOptions, workLabel } from '../lib/labels';
-import { formatAs, formatDate, parseDate, toDateValue, toIsoDate } from '../lib/format';
+import { formatAs, parseDate, toDateValue, toIsoDate } from '../lib/format';
 import { useAction, useDelete } from '../lib/mutations';
 import { OrderTiles, PeriodFilter, TrackLink } from './orders/OrderFilters';
 import { CLOSED, inGroup, inPeriod } from './orders/orderGroups';
@@ -163,7 +162,6 @@ export default function OrdersPage() {
       const details = await ordersApi.get(order.id);
       const dto: OrderUpdate = orderUpdateFrom(details);
       if (key === 'productId') dto.productId = idOrNull(value);
-      else if (key === 'contactName' || key === 'contactPhone') dto[key] = String(value ?? '').trim(); // '' clears
       else (dto as unknown as Record<string, unknown>)[key] = value;
       return ordersApi.update(order.id, dto);
     },
@@ -291,19 +289,10 @@ export default function OrdersPage() {
           dash
         ),
     },
-    // Off until switched on in the "Колонки" menu.
-    {
-      key: 'path',
-      label: 'Шлях (нам → отримано → клієнту)',
-      hidden: true,
-      hideOnMobile: true,
-      value: (o) => o.shipmentDate,
-      searchable: false,
-      render: (o) => <OrderPath order={o} />,
-    },
+    // Off until switched on in the "Колонки" menu. Nothing here repeats a column above:
+    // the client column already shows the phone and the contact person, the status badge
+    // shows the operation in progress, and the dates have their own columns.
     { key: 'id', label: 'ID', hidden: true, hideOnMobile: true, render: (o) => mono(o.id) },
-    { key: 'clientOnly', label: "Ім'я клієнта", hidden: true, hideOnMobile: true, value: (o) => o.clientName },
-    { key: 'clientPhone', label: 'Телефон клієнта', hidden: true, hideOnMobile: true },
     {
       key: 'clientType',
       label: 'Тип клієнта',
@@ -311,15 +300,6 @@ export default function OrdersPage() {
       hideOnMobile: true,
       value: (o) => (o.clientType ? CLIENT_TYPE_LABELS[o.clientType] : null),
       render: (o) => (o.clientType ? CLIENT_TYPE_LABELS[o.clientType] : dash),
-    },
-    { key: 'contactName', label: 'Контактна особа', hidden: true, hideOnMobile: true, editor: { type: 'text' } },
-    { key: 'contactPhone', label: 'Телефон контактної особи', hidden: true, hideOnMobile: true, editor: { type: 'text' } },
-    {
-      key: 'activeOperationStatus',
-      label: 'Зараз виконується',
-      hidden: true,
-      hideOnMobile: true,
-      render: (o) => (o.activeOperationStatus ? workLabel(o.activeOperationStatus) : dash),
     },
   ];
 
@@ -517,39 +497,6 @@ function ShortDate({ value }: { value: string }) {
     <Text size="sm" title={date.format('DD.MM.YYYY')} style={{ fontVariantNumeric: 'tabular-nums' }}>
       {date.format(date.year() === dayjs().year() ? 'DD.MM' : 'DD.MM.YY')}
     </Text>
-  );
-}
-
-const PATH_STEPS = [
-  { key: 'shipmentDate', label: 'Відправлено нам' },
-  { key: 'receivedDate', label: 'Отримано' },
-  { key: 'returnShipmentDate', label: 'Відправлено клієнту' },
-] as const;
-
-/** The three dates on one line: sent to us → received → sent back. The year shows only when it is not this one. */
-function OrderPath({ order }: { order: Order }) {
-  const thisYear = dayjs().year();
-  return (
-    <Group gap={6} wrap="nowrap">
-      {PATH_STEPS.map((step, index) => {
-        const value = order[step.key];
-        const date = parseDate(value);
-        return (
-          <Group key={step.key} gap={6} wrap="nowrap">
-            {index > 0 && (
-              <Text size="xs" c="dimmed">
-                →
-              </Text>
-            )}
-            <Tooltip label={`${step.label}: ${date ? formatDate(value) : 'ще ні'}`} withArrow>
-              <Text size="sm" c={date ? undefined : 'dimmed'} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                {date ? date.format(date.year() === thisYear ? 'DD.MM' : 'DD.MM.YY') : '—'}
-              </Text>
-            </Tooltip>
-          </Group>
-        );
-      })}
-    </Group>
   );
 }
 
