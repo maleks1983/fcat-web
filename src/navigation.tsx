@@ -5,7 +5,6 @@ import {
   IconBuildingWarehouse,
   IconCpu,
   IconGridDots,
-  IconHistory,
   IconHome,
   IconNotebook,
   IconPackage,
@@ -23,6 +22,8 @@ export interface NavItem {
   roles?: UserRole[];
   /** Shown in the phone's bottom bar (the first four that the user may see). */
   mobile?: boolean;
+  /** Other pages that belong to this section: the item stays highlighted on them. */
+  also?: string[];
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -42,6 +43,8 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <IconBuildingWarehouse size={20} />,
     roles: ['ADMIN', 'WAREHOUSE_KEEPER'],
     mobile: true,
+    /** Pages opened from the warehouse: board history, a box. */
+    also: ['/board-history', '/box'],
   },
   {
     path: '/orders',
@@ -70,13 +73,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Каталог продуктів',
     short: 'Продукти',
     icon: <IconGridDots size={20} />,
-    roles: ['ADMIN'],
-  },
-  {
-    path: '/board-history',
-    label: 'Історія плат',
-    short: 'Плати',
-    icon: <IconHistory size={20} />,
     roles: ['ADMIN'],
   },
   {

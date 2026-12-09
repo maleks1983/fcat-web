@@ -43,12 +43,14 @@ const same = (a: string | null | undefined, b: string | null | undefined) =>
   String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 
 export default function BoardHistoryPage() {
-  // ?ttn=… (from an order's window) opens the history of that order straight away.
+  // ?ttn=… (from an order's window) or ?serial=… (from the warehouse) opens that history straight away.
   const [params] = useSearchParams();
   const ttn = params.get('ttn');
-  const [mode, setMode] = useState<Mode>(ttn ? 'tracking' : 'serial');
-  const [input, setInput] = useState(ttn ?? '');
-  const [submitted, setSubmitted] = useState<Search | null>(ttn ? { mode: 'tracking', value: ttn } : null);
+  const serial = params.get('serial');
+  const initial: Search | null = ttn ? { mode: 'tracking', value: ttn } : serial ? { mode: 'serial', value: serial } : null;
+  const [mode, setMode] = useState<Mode>(initial?.mode ?? 'serial');
+  const [input, setInput] = useState(initial?.value ?? '');
+  const [submitted, setSubmitted] = useState<Search | null>(initial);
 
   const bySerial = submitted?.mode === 'serial' ? submitted.value : null;
 
@@ -193,7 +195,7 @@ function BoardCard({ board, onOpenOrder }: { board: BoardHistory; onOpenOrder: (
         <Info label="Мікроконтролер" value={mcuType(board.mcuName) ?? board.mcuName} />
         <Info label="Станція" value={board.stationName} />
         <Info label="Прошито" value={formatDateTime(board.flashedAt)} />
-        <Info label="Коробка" value={board.boxId} />
+        <Info label="Коробка" value={board.boxId ?? board.boxNumber} />
         <Info label="Тип" value={board.registrationType === 'REWORK' ? 'Переробка' : 'Нова плата'} />
       </SimpleGrid>
 

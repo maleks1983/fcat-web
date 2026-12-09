@@ -102,7 +102,7 @@ export function App() {
           <Route
             path="/board-history"
             element={
-              <RequireRole roles={['ADMIN']}>
+              <RequireRole roles={['ADMIN', 'WAREHOUSE_KEEPER']}>
                 <BoardHistoryPage />
               </RequireRole>
             }

@@ -1,5 +1,7 @@
 import { api, ApiError, downloadFile } from './client';
 import type {
+  DbRows,
+  DbTable,
   AdminClient,
   AdminPage,
   AdminPerson,
@@ -240,6 +242,19 @@ export const boardsApi = {
 };
 
 /** Admin panel: records corrected one field at a time ({ field, value }). */
+/** Raw database tables (super admin): rows are named by their primary key values. */
+export const tablesApi = {
+  list: () => api.get<DbTable[]>('/api/admin/tables'),
+  rows: (table: string, q: string, page: number, size: number) =>
+    api.get<DbRows>(`/api/admin/tables/${encodeURIComponent(table)}`, { q, page, size }),
+  update: (table: string, key: Record<string, string>, field: string, value: string | null) =>
+    api.patch<void>(`/api/admin/tables/${encodeURIComponent(table)}`, { key, field, value }),
+  insert: (table: string, values: Record<string, string>) =>
+    api.post<void>(`/api/admin/tables/${encodeURIComponent(table)}`, { values }),
+  remove: (table: string, key: Record<string, string>) =>
+    api.post<void>(`/api/admin/tables/${encodeURIComponent(table)}/delete`, { key }),
+};
+
 export const adminApi = {
   records: <T>(kind: AdminRecordKind, from: string, to: string) =>
     api.get<AdminPage<T>>(`/api/admin/${kind}`, { from, to }),
