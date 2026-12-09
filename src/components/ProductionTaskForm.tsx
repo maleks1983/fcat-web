@@ -20,6 +20,7 @@ import dayjs from 'dayjs';
 import { adminApi, keys, productionTasksApi, productsApi } from '../api/endpoints';
 import type { Operation } from '../api/types';
 import { toIsoDate } from '../lib/format';
+import { ROLE_LABELS } from '../lib/labels';
 import { useAction } from '../lib/mutations';
 
 /** Parts of a quantity: full parts of partSize, the remainder last (same rule as the backend). */
@@ -202,6 +203,9 @@ export function ProductionTaskForm({ defaultDate, onClose }: { defaultDate: stri
                           {index + 1}.
                         </Text>
                         <Text size="sm">{op.name}</Text>
+                        <Text size="xs" c="dimmed">
+                          {ROLE_LABELS[op.workerRole ?? 'OPERATOR']}
+                        </Text>
                       </Group>
                       <ActionIcon
                         variant="subtle"

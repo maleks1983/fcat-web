@@ -97,6 +97,8 @@ export interface Operation {
   standardSeconds: number | null;
   coefficient: number | null;
   active: boolean | null;
+  /** Worker role that does the operation in production tasks. */
+  workerRole?: 'OPERATOR' | 'FLASHER' | 'TESTER' | null;
 }
 
 export type OperationSave = Omit<Operation, 'id'>;

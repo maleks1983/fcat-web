@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Group, Modal, NumberInput, SimpleGrid, Stack, Switch, TextInput } from '@mantine/core';
+import { Badge, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Switch, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconPlus } from '@tabler/icons-react';
 import { keys, operationsApi } from '../../api/endpoints';
@@ -9,7 +9,14 @@ import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
 import { RowActions } from '../../components/common';
 import { formatDuration } from '../../lib/format';
+import { ROLE_LABELS } from '../../lib/labels';
 import { useAction, useDelete } from '../../lib/mutations';
+
+/** Who does an operation in production tasks: boxes at it are for that role only. */
+const WORKER_ROLE_OPTIONS = (['OPERATOR', 'FLASHER', 'TESTER'] as const).map((value) => ({
+  value,
+  label: ROLE_LABELS[value],
+}));
 
 const toSave = ({ id: _id, ...rest }: Operation): OperationSave => rest;
 
@@ -48,6 +55,13 @@ export function OperationsSection() {
       key: 'coefficient',
       label: 'Коефіцієнт',
       editor: { type: 'number', min: 0, step: 0.1, decimalScale: 3 },
+    },
+    {
+      key: 'workerRole',
+      label: 'Виконує',
+      value: (op) => op.workerRole ?? 'OPERATOR',
+      render: (op) => ROLE_LABELS[op.workerRole ?? 'OPERATOR'],
+      editor: { type: 'select', options: WORKER_ROLE_OPTIONS },
     },
     { key: 'active', label: 'Активна', editor: { type: 'boolean' } },
   ];
@@ -92,7 +106,7 @@ function OperationForm({ operation, onClose }: { operation: Operation | null; on
   const form = useForm<OperationSave>({
     initialValues: operation
       ? toSave(operation)
-      : { number: null, name: '', standardSeconds: null, coefficient: 1, active: true },
+      : { number: null, name: '', standardSeconds: null, coefficient: 1, active: true, workerRole: 'OPERATOR' },
     validate: { name: (value) => (value.trim() ? null : 'Вкажіть назву') },
   });
 
@@ -123,6 +137,13 @@ function OperationForm({ operation, onClose }: { operation: Operation | null; on
               {...form.getInputProps('coefficient')}
             />
           </SimpleGrid>
+          <Select
+            label="Виконує"
+            description="Коробку на цій операції бачить і бере лише ця роль"
+            data={WORKER_ROLE_OPTIONS}
+            allowDeselect={false}
+            {...form.getInputProps('workerRole')}
+          />
           <Switch label="Активна" {...form.getInputProps('active', { type: 'checkbox' })} />
           <Group justify="flex-end" mt="sm">
             <Button variant="default" onClick={onClose}>
