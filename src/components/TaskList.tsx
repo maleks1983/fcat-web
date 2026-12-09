@@ -140,7 +140,7 @@ function TaskRow({ plan, canTake }: { plan: DatePlan; canTake: boolean }) {
               {plan.boxId}
             </Badge>
           )}
-          {plan.middlePositionTest && (
+          {plan.status === 'AWAITING_TESTING' && plan.middlePositionTest && (
             <Badge size="sm" color="orange" variant="light" tt="none">
               сер. положення
             </Badge>
