@@ -38,3 +38,12 @@ table td {
   background-color: var(--mantine-color-default-hover);
   border-color: var(--mantine-color-default-border);
 }
+
+/* Home stat cards that open a page. */
+.stat-card-link {
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.stat-card-link:hover {
+  border-color: var(--mantine-color-brand-filled) !important;
+  box-shadow: var(--mantine-shadow-sm);
+}

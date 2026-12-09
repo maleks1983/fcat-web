@@ -430,6 +430,7 @@ function AdminHome() {
         />
         <StatCard
           label="На зміні"
+          to="/work-log"
           value={shifts.isLoading ? '…' : shifts.data?.length ?? 0}
           hint="працівників"
           icon={<IconUsersGroup size={24} />}
@@ -437,6 +438,7 @@ function AdminHome() {
         />
         <StatCard
           label="До відправки"
+          to="/warehouse"
           value={reworks.isLoading ? '…' : toShip}
           hint="посилок"
           icon={<IconTruck size={24} />}
