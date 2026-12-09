@@ -1,4 +1,4 @@
-﻿# FCat Web
+# FCat Web
 
 A new React frontend for **FCat Operations**. The backend is the existing Spring Boot project `fcat` (REST API `/api/**`); this project only replaces the user interface.
 
@@ -32,10 +32,32 @@ BACKEND_URL=http://192.168.1.10:8080
 npm run build
 ```
 
-The result goes to `dist/`. There are two ways to serve it:
+The result goes to `dist/`. There are two ways to serve it.
 
-1. **Through the backend.** Copy the contents of `dist/` into `fcat/src/main/resources/static/`. The backend then also needs to return `index.html` for every non-API path (`/orders`, `/admin/...`), because the router uses ordinary URLs rather than `#`.
-2. **A separate web server** (nginx or similar): serve `dist/`, proxy `/api` and `/uploads` to the backend, and send every other path to `index.html`.
+### Option 1: through the fcat backend
+
+1. Copy [`deploy/spring-boot/SpaWebConfig.java`](deploy/spring-boot/SpaWebConfig.java) into `fcat/src/main/java/com/api/fcat/config/`.
+2. In `fcat/src/main/resources/`, remove the old interface: `static/css`, `static/js`, `static/vendor`, `static/manifest.webmanifest` and `templates/index.html`. Keep `static/service-worker.js`: browsers that already subscribed to push notifications still use it.
+3. Copy the contents of `dist/` into `fcat/src/main/resources/static/` and rebuild the backend.
+
+`SpaWebConfig` serves the built files and returns `index.html` for every client-side route (`/orders`, `/admin/...`), because the router uses ordinary URLs rather than `#`. `/api/**` controllers and the existing `/uploads/**` handler are not affected, and unknown `/api/`, `/uploads/` and `/assets/` paths still return 404. The page paths need no login: `ApiAuthInterceptor` only covers `/api/**`.
+
+### Option 2: a separate nginx (Docker)
+
+```bash
+docker build -t fcat-web .
+docker run -d -p 80:80 -e BACKEND_URL=http://<backend-host>:8080 fcat-web
+```
+
+The image builds the frontend and serves it with nginx ([`deploy/nginx.conf.template`](deploy/nginx.conf.template)):
+
+- `/api` and `/uploads` are proxied to `BACKEND_URL` (default `http://fcat:8080`, the backend's name on a shared Docker network);
+- `/api/events` (live updates, SSE) is proxied without buffering and with a long timeout;
+- uploads up to 50 MB;
+- `/assets/*` (hashed file names) are cached for a year, `index.html` is never cached, so a new deploy is picked up on the next page load;
+- every other path returns `index.html`.
+
+To use nginx without Docker, take the `server` block from `deploy/nginx.conf.template`, replace `${BACKEND_URL}` with the backend address and `root` with the path to `dist/`.
 
 ## Checks
 
