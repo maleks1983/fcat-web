@@ -25,7 +25,7 @@ import {
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconHistory, IconMessage2, IconPlus, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { Link, useSearchParams } from 'react-router';
 import { keys, orderUpdateFrom, ordersApi, plansApi, productsApi } from '../api/endpoints';
@@ -41,6 +41,9 @@ import { CLOSED, inGroup, inPeriod } from './orders/orderGroups';
 import type { DateField, Group4, Period } from './orders/orderGroups';
 
 const STATUS_OPTIONS = toOptions(ORDER_STATUS_LABELS);
+
+/** The comment field in the order forms: bold, like the comment in the table. */
+const COMMENT_STYLES = { input: { fontWeight: 700 } };
 
 const CLIENT_TYPE_LABELS: Record<ClientType, string> = { PERSON: 'Фізична особа', COMPANY: 'Юридична особа' };
 const CLIENT_TYPE_OPTIONS = toOptions(CLIENT_TYPE_LABELS);
@@ -285,18 +288,11 @@ export default function OrdersPage() {
     { key: 'quantity', label: 'Кількість', align: 'right', hidden: true, hideOnMobile: true, editor: { type: 'number', min: 1 } },
     {
       key: 'description',
-      label: 'Опис',
+      label: 'Коментар',
       hidden: true,
       hideOnMobile: true,
       editor: { type: 'textarea' },
-      render: (o) =>
-        o.description ? (
-          <Text size="sm" lineClamp={2} maw={260} title={o.description}>
-            {o.description}
-          </Text>
-        ) : (
-          dash
-        ),
+      render: (o) => (o.description ? <OrderComment text={o.description} /> : dash),
     },
     { key: 'clientOnly', label: "Ім'я клієнта", hidden: true, hideOnMobile: true, value: (o) => o.clientName },
     { key: 'clientPhone', label: 'Телефон клієнта', hidden: true, hideOnMobile: true },
@@ -533,12 +529,20 @@ function OrderWhat({ order }: { order: Order }) {
           </Text>
         )}
       </Text>
-      {order.description && (
-        <Text size="xs" c="dimmed" lineClamp={1} title={order.description}>
-          {order.description}
-        </Text>
-      )}
+      {order.description && <OrderComment text={order.description} />}
     </>
+  );
+}
+
+/** The order's comment: bold and in the text colour, so it is not missed among the dimmed details. */
+function OrderComment({ text }: { text: string }) {
+  return (
+    <Group gap={4} wrap="nowrap" align="flex-start" maw={300}>
+      <IconMessage2 size={14} style={{ flex: 'none', marginTop: 3 }} color="var(--mantine-color-orange-6)" />
+      <Text size="sm" fw={700} lineClamp={2} title={text} style={{ whiteSpace: 'pre-line' }}>
+        {text}
+      </Text>
+    </Group>
   );
 }
 
@@ -686,7 +690,7 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
             <Select label="Продукт" data={products} searchable clearable {...form.getInputProps('productId')} />
             <NumberInput label="Кількість" withAsterisk min={1} {...form.getInputProps('quantity')} />
           </SimpleGrid>
-          <Textarea label="Опис" autosize minRows={2} {...form.getInputProps('description')} />
+          <Textarea label="Коментар" autosize minRows={2} styles={COMMENT_STYLES} {...form.getInputProps('description')} />
           <ClientFields form={form as never} />
           <Group justify="flex-end" mt="sm">
             <Button variant="default" onClick={onClose}>
@@ -847,7 +851,7 @@ function OrderEditFields({
           />
           <TextInput label="Адреса доставки" {...form.getInputProps('addressToDelivery')} />
         </SimpleGrid>
-        <Textarea label="Опис" autosize minRows={2} {...form.getInputProps('description')} />
+        <Textarea label="Коментар" autosize minRows={2} styles={COMMENT_STYLES} {...form.getInputProps('description')} />
 
         <ClientFields form={form as never} />
 
