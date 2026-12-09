@@ -189,6 +189,8 @@ export interface DatePlan {
   g0FirmwareId: number | null;
   g0FirmwareName: string | null;
   middlePositionTest: boolean | null;
+  /** For testing tasks: ORDINARY (звичайний тест) or SPECIAL (спецтест). */
+  testType: 'ORDINARY' | 'SPECIAL' | null;
   caseViewUrl: string | null;
   passportType: string | null;
   instructionIncluded: boolean | null;
