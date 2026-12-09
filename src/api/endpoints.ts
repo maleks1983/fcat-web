@@ -263,6 +263,9 @@ export const productionWorkApi = {
   /** Completed production boxes per worker and operation by the norms (like the work journal). */
   completion: (from: string, to: string) =>
     api.get<WorkerCompletion[]>('/api/production-work/completion', { from, to }),
+  /** The logged-in worker's own production work by the norms. */
+  myCompletion: (from: string, to: string) =>
+    api.get<OperationCompletion[]>('/api/production-work/my-completion', { from, to }),
 };
 
 export const boardsApi = {

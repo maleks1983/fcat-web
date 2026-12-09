@@ -22,7 +22,8 @@ import {
   IconTargetArrow,
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { journalApi, keys, plansApi, shiftsApi } from '../api/endpoints';
+import { journalApi, keys, plansApi, productionWorkApi, shiftsApi } from '../api/endpoints';
+import type { OperationCompletion } from '../api/types';
 import { PageHeader, StatCard } from '../components/common';
 import { ShiftCard } from '../components/ShiftCard';
 import { TaskCard } from '../components/TaskCard';
@@ -47,12 +48,21 @@ export default function MyWorkPage() {
     queryFn: () =>
       journalApi.myCompletion(from.format('YYYY-MM-DD'), from.endOf('month').format('YYYY-MM-DD')),
   });
+  const production = useQuery({
+    queryKey: keys.journal('my-production', month),
+    queryFn: () =>
+      productionWorkApi.myCompletion(from.format('YYYY-MM-DD'), from.endOf('month').format('YYYY-MM-DD')),
+  });
   const workedSeconds = useQuery({
     queryKey: keys.shifts('my-monthly-total', month),
     queryFn: () => shiftsApi.myMonthlyTotal(month),
   });
 
-  const normative = (completion.data ?? []).reduce((sum, row) => sum + Number(row.normativeSeconds), 0);
+  // Rework and production together: the whole shift's work by the norms.
+  const normative = [...(completion.data ?? []), ...(production.data ?? [])].reduce(
+    (sum, row) => sum + Number(row.normativeSeconds),
+    0,
+  );
   const worked = Number(workedSeconds.data ?? 0);
   const efficiency = worked > 0 ? Math.round((normative / worked) * 100) : null;
 
@@ -116,7 +126,7 @@ export default function MyWorkPage() {
           />
           <StatCard
             label="За нормативом"
-            value={completion.isLoading ? '…' : formatDuration(normative)}
+            value={completion.isLoading || production.isLoading ? '…' : formatDuration(normative)}
             icon={<IconClipboardCheck size={24} />}
           />
           <StatCard
@@ -135,26 +145,10 @@ export default function MyWorkPage() {
           />
         )}
         {(completion.data?.length ?? 0) > 0 && (
-          <Card withBorder padding={0}>
-            <Table verticalSpacing="xs" horizontalSpacing="md" className="fit-table">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Робота</Table.Th>
-                  <Table.Th ta="right">Кількість</Table.Th>
-                  <Table.Th ta="right">Норматив</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {completion.data!.map((row) => (
-                  <Table.Tr key={row.operationStatus}>
-                    <Table.Td>{workLabel(row.operationStatus)}</Table.Td>
-                    <Table.Td ta="right">{formatNumber(Number(row.quantity), 1)}</Table.Td>
-                    <Table.Td ta="right">{formatDuration(row.normativeSeconds)}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Card>
+          <CompletionTable title="Переробка" rows={completion.data!} />
+        )}
+        {(production.data?.length ?? 0) > 0 && (
+          <CompletionTable title="Продакшн" rows={production.data!} />
         )}
       </Stack>
 
@@ -202,5 +196,40 @@ export default function MyWorkPage() {
         )}
       </Stack>
     </Stack>
+  );
+}
+
+/** One kind of work of the month: each operation with its quantity and normative time. */
+function CompletionTable({ title, rows }: { title: string; rows: OperationCompletion[] }) {
+  const total = rows.reduce((sum, row) => sum + Number(row.normativeSeconds), 0);
+  return (
+    <Card withBorder padding={0}>
+      <Group justify="space-between" px="md" py="xs" bg="var(--mantine-primary-color-light)">
+        <Text fw={600} size="sm">
+          {title}
+        </Text>
+        <Text fw={600} size="sm">
+          {formatDuration(total)}
+        </Text>
+      </Group>
+      <Table verticalSpacing="xs" horizontalSpacing="md" className="fit-table">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Робота</Table.Th>
+            <Table.Th ta="right">Кількість</Table.Th>
+            <Table.Th ta="right">Норматив</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {rows.map((row) => (
+            <Table.Tr key={row.operationStatus}>
+              <Table.Td>{workLabel(row.operationStatus)}</Table.Td>
+              <Table.Td ta="right">{formatNumber(Number(row.quantity), 1)}</Table.Td>
+              <Table.Td ta="right">{formatDuration(row.normativeSeconds)}</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </Card>
   );
 }
