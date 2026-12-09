@@ -53,6 +53,8 @@ export function ProductFirmwarePanel({ product }: { product: Product }) {
   ]
     .filter((item, index, all) => item.id && all.findIndex((other) => other.id === item.id) === index)
     .map((item) => ({ ...item, fw: byId.get(item.id!) }));
+  // C0 and G0 firmware of a product carry the same settings: one table is enough.
+  const shown = linked.find((item) => item.fw) ?? linked[0];
 
   return (
     <Card withBorder radius="lg" padding="sm" h="100%">
@@ -80,20 +82,23 @@ export function ProductFirmwarePanel({ product }: { product: Product }) {
             У продукту не вказано прошивки
           </Text>
         )}
-        {linked.map(({ label, id, fw }) => (
-          <Stack key={id} gap={4}>
-            <Group gap={6} wrap="nowrap">
-              <Badge variant="light" tt="none" style={{ flex: 'none' }}>
-                {fw?.mcuType ? MCU_LABELS[fw.mcuType] : label}
-              </Badge>
-              <Text size="sm" fw={600} lineClamp={2}>
-                {fw?.name ?? (firmware.isLoading ? 'Завантаження…' : `Прошивка №${id} (немає в бібліотеці)`)}
-              </Text>
+        {shown && (
+          <Stack gap={4}>
+            <Group gap={6}>
+              {linked.map(({ label, id, fw }) => (
+                <Badge key={id} variant="light" tt="none">
+                  {fw?.mcuType ? MCU_LABELS[fw.mcuType] : label}
+                </Badge>
+              ))}
             </Group>
-            {fw && (
+            <Text size="sm" fw={600} lineClamp={2}>
+              {shown.fw?.name ??
+                (firmware.isLoading ? 'Завантаження…' : `Прошивка №${shown.id} (немає в бібліотеці)`)}
+            </Text>
+            {shown.fw && (
               <Table verticalSpacing={2} horizontalSpacing={6} fz="xs">
                 <Table.Tbody>
-                  {firmwareRows(fw).map(([name, value]) => (
+                  {firmwareRows(shown.fw).map(([name, value]) => (
                     <Table.Tr key={name}>
                       <Table.Td c="dimmed">{name}</Table.Td>
                       <Table.Td fw={600} ta="right">
@@ -105,7 +110,7 @@ export function ProductFirmwarePanel({ product }: { product: Product }) {
               </Table>
             )}
           </Stack>
-        ))}
+        )}
       </Stack>
     </Card>
   );

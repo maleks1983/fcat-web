@@ -58,6 +58,8 @@ interface Group {
   total: number;
   done: number;
   active: number;
+  /** Share of the whole operation chain done, 0..100. */
+  percent: number;
   waitingCount: number;
   activeCount: number;
   doneCount: number;
@@ -127,8 +129,13 @@ export function PlanOverview({
               a.planDate.localeCompare(b.planDate) ||
               a.id - b.id,
           );
+        const total = task
+          ? task.quantity
+          : (order?.quantity ??
+            all.filter((p) => !p.rework || p.status === all[0].status).reduce((sum, p) => sum + (p.quantity ?? 0), 0));
         return {
           key,
+          percent: chainPercent(all, task, total),
           rework: Boolean(first.rework),
           title: first.rework
             ? `Посилка №${first.trackingNumberIn ?? first.orderRequestId}`
@@ -140,10 +147,7 @@ export function PlanOverview({
           boxes: taskBoxes,
           boxed: taskBoxes.reduce((sum, box) => sum + (box.quantity ?? 0), 0),
           // Done box by box at the last step; the total is what the admin set or the parcel holds.
-          total: task
-            ? task.quantity
-            : (order?.quantity ??
-              all.filter((p) => !p.rework || p.status === all[0].status).reduce((sum, p) => sum + (p.quantity ?? 0), 0)),
+          total,
           done: all.filter((p) => p.completed && isFinal(p, task)).reduce((sum, p) => sum + qty(p), 0),
           active: all.filter((p) => p.started && !p.completed && isFinal(p, task)).reduce((sum, p) => sum + (p.quantity ?? 0), 0),
           waitingCount: all.filter((p) => stateOf(p) === 'waiting').length,
@@ -197,6 +201,9 @@ export function PlanOverview({
                         <Text fw={700}>
                           · {group.done} / {group.total} шт
                         </Text>
+                        <Badge variant="light" color={group.percent >= 100 ? 'green' : 'slate'} tt="none" size="lg">
+                          {group.percent}%
+                        </Badge>
                         {!group.rework ? (
                           <Text size="sm" c="dimmed">
                             коробок {group.boxNumbers.size} · з діапазонами {group.boxed} шт
@@ -222,7 +229,7 @@ export function PlanOverview({
                       </Group>
                     </Group>
                     <Progress.Root size="md" radius="xl">
-                      <Progress.Section value={pct(group.done, group.total)} color={color} />
+                      <Progress.Section value={group.percent} color={color} />
                       <Progress.Section value={pct(group.active, group.total)} color={color} style={{ opacity: 0.35 }} />
                     </Progress.Root>
                   </Stack>
@@ -415,6 +422,38 @@ function TaskBoxes({
       </Table.ScrollContainer>
     </Stack>
   );
+}
+
+/** The rework stages a parcel without a task goes through, in order. */
+const REWORK_STEPS = ['AWAITING_DISASSEMBLY', 'AWAITING_FLASH', 'AWAITING_TESTING', 'AWAITING_ASSEMBLY'];
+
+/**
+ * How much of the whole chain is done: every box counts its operations behind it (the box's
+ * latest step, plus that step when it is finished). Boxes that finished on earlier days are no
+ * longer listed, so the quantity not seen at all counts as having passed the whole chain.
+ */
+function chainPercent(plans: DatePlan[], task: ProductionTask | null, total: number): number {
+  const steps = task?.operations.length ? task.operations.length : plans[0]?.rework ? REWORK_STEPS.length : 1;
+  const stepOf = (plan: DatePlan) => {
+    if (task?.operations.length) return Math.max(0, task.operations.findIndex((op) => op.id === plan.operationId));
+    if (plan.rework) return Math.max(0, REWORK_STEPS.indexOf(plan.status ?? ''));
+    return 0;
+  };
+  const latest = new Map<number, DatePlan>();
+  for (const plan of plans) {
+    const box = plan.boxId ?? plan.id;
+    const seen = latest.get(box);
+    if (!seen || stepOf(plan) > stepOf(seen) || (stepOf(plan) === stepOf(seen) && plan.id > seen.id)) latest.set(box, plan);
+  }
+  let units = 0;
+  let seenQty = 0;
+  for (const plan of latest.values()) {
+    const qty = plan.completed ? (plan.actualQuantity ?? plan.quantity ?? 0) : (plan.quantity ?? 0);
+    seenQty += qty;
+    units += qty * (stepOf(plan) + (plan.completed ? 1 : 0));
+  }
+  units += Math.max(0, total - seenQty) * steps;
+  return total > 0 ? Math.min(100, Math.round((units / (total * steps)) * 100)) : 0;
 }
 
 function pct(part: number, total: number): number {
