@@ -46,7 +46,7 @@ export const ADMIN_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
         path: 'plans',
         label: 'Завдання',
         icon: <IconCalendarEvent size={20} />,
-        hint: 'План, стан, виконавець і час кожного завдання. Зміна тут лише виправляє запис.',
+        hint: 'Стан, виконавець і час кожного завдання як є. Створюють, правлять і видаляють завдання на сторінках «Завдання».',
       },
       {
         path: 'shifts',

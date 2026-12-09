@@ -3,14 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ActionIcon,
   Badge,
-  Button,
   Group,
   SegmentedControl,
   Text,
   Tooltip,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { adminApi, keys, ordersApi, plansApi, productsApi } from '../../api/endpoints';
 import { WORK_LABELS } from '../../lib/labels';
@@ -18,10 +17,9 @@ import type { DatePlan, DatePlanSave } from '../../api/types';
 import { Comment } from '../../components/Comment';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
-import { RowActions, WorkBadge } from '../../components/common';
+import { WorkBadge } from '../../components/common';
 import { formatDate, formatDateTime, today } from '../../lib/format';
-import { useAction, useDelete } from '../../lib/mutations';
-import { PlanForm } from '../../components/PlanForm';
+import { useAction } from '../../lib/mutations';
 import { DaySummary } from './DaySummary';
 
 const toSave = (plan: DatePlan): DatePlanSave => ({
@@ -64,7 +62,6 @@ function planState(plan: DatePlan) {
 export function PlansSection() {
   const [scope, setScope] = useState<'day' | 'all'>('day');
   const [date, setDate] = useState(today());
-  const [editing, setEditing] = useState<DatePlan | 'new' | null>(null);
 
   const plans = useQuery({
     queryKey: keys.plans('admin', scope === 'day' ? date : 'all'),
@@ -105,7 +102,6 @@ export function PlansSection() {
       })),
     [people.data],
   );
-  const remove = useDelete(plansApi.remove, { invalidate: [['plans'], keys.orders], what: 'завдання' });
 
   const columns: Column<DatePlan>[] = [
     {
@@ -225,9 +221,6 @@ export function PlansSection() {
         searchPlaceholder="Продукт, замовлення, виконавець"
         onCellSave={saveCell}
         rowStyle={(p) => (p.completed ? { opacity: 0.6 } : undefined)}
-        rowActions={(p) => (
-          <RowActions onEdit={() => setEditing(p)} onDelete={() => remove(p.id, p.productName ?? undefined)} />
-        )}
         toolbar={
           <>
             <SegmentedControl
@@ -258,15 +251,9 @@ export function PlansSection() {
                 </Tooltip>
               </Group>
             )}
-            <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
-              Нове завдання
-            </Button>
           </>
         }
       />
-      {editing && (
-        <PlanForm plan={editing === 'new' ? null : editing} defaultDate={date} onClose={() => setEditing(null)} />
-      )}
     </>
   );
 }
