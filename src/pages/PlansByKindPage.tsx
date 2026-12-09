@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Group, Skeleton, Stack } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { IconCalendar, IconCalendarOff, IconPlus } from '@tabler/icons-react';
-import { keys, plansApi } from '../api/endpoints';
+import { boardsApi, keys, plansApi } from '../api/endpoints';
 import { PageHeader } from '../components/common';
 import { EmptyState } from '../components/Section';
 import { PlanOverview } from '../components/PlanOverview';
@@ -15,7 +15,7 @@ import { today } from '../lib/format';
 const KINDS = {
   production: {
     title: 'Завдання виробництва',
-    description: 'Нові плати: усі незавершені завдання й виконані за обраний день; у кожному завданні його коробки',
+    description: 'Нові плати: усі незавершені завдання й виконані за обраний день; у кожному завданні коробки, які сформував прошивальник',
     empty: 'Немає незавершених завдань виробництва',
   },
   customization: {
@@ -33,6 +33,12 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
   const plans = useQuery({ queryKey: keys.plans('day', day), queryFn: () => plansApi.list({ day }) });
   const rework = kind === 'customization';
   const list = (plans.data ?? []).filter((plan) => Boolean(plan.rework) === rework);
+  const planIds = rework ? [] : list.map((plan) => plan.id);
+  const boxes = useQuery({
+    queryKey: keys.boxes('plans', planIds),
+    queryFn: () => boardsApi.boxesOfPlans(planIds),
+    enabled: planIds.length > 0,
+  });
   const [editing, setEditing] = useState<DatePlan | 'new' | null>(null);
   const remove = useDelete(plansApi.remove, { invalidate: [['plans'], keys.orders], what: 'завдання' });
   const removePlan = (plan: DatePlan) =>
@@ -62,7 +68,7 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
       {plans.isLoading ? (
         <Skeleton height={240} radius="lg" />
       ) : list.length ? (
-        <PlanOverview plans={list} day={day} onEdit={setEditing} onDelete={removePlan} />
+        <PlanOverview plans={list} day={day} boxes={boxes.data} onEdit={setEditing} onDelete={removePlan} />
       ) : (
         <EmptyState icon={<IconCalendarOff size={32} stroke={1.5} />} text={text.empty} />
       )}

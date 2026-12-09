@@ -461,6 +461,8 @@ export interface BoxReport {
   firmwareName: string | null;
   /** The box's serials as ranges: "D0000001-D0000050, D0000099". */
   serialNumbersText: string | null;
+  firstSerial?: string | null;
+  lastSerial?: string | null;
   datePlanId: number | null;
   createdAt: string | null;
   performedBy: string | null;

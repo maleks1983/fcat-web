@@ -256,6 +256,8 @@ export const boardsApi = {
   replacements: (serial: string) => api.get<BoardReplacement[]>('/api/board-replacements', { serial }),
   /** Box reports that hold the board (searched on the server). */
   boxesOf: (serial: string) => api.get<BoxReport[]>('/api/box-reports', { serial }),
+  /** Boxes the flashers packed for these tasks. */
+  boxesOfPlans: (datePlanIds: number[]) => api.get<BoxReport[]>('/api/box-reports', { datePlanIds }),
   monthlyExportXlsx: () =>
     downloadFile('/api/device-registrations/monthly-export.xlsx', 'flashed-boards.xlsx'),
 };

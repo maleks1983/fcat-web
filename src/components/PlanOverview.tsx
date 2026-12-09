@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Accordion, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text } from '@mantine/core';
-import type { DatePlan } from '../api/types';
+import type { BoxReport, DatePlan } from '../api/types';
 import { RowActions, WorkBadge } from './common';
 import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
-import { formatDate, formatTime } from '../lib/format';
+import { formatDate, formatDateTime, formatTime } from '../lib/format';
 
 type StateFilter = 'all' | 'waiting' | 'active' | 'done';
 
@@ -36,6 +36,9 @@ interface Group {
   title: string;
   productName: string | null;
   items: DatePlan[];
+  /** Boxes the flashers packed for this task (production). */
+  boxes: BoxReport[];
+  boxed: number;
   total: number;
   done: number;
   active: number;
@@ -52,10 +55,13 @@ interface Group {
 export function PlanOverview({
   plans,
   day,
+  boxes,
   onEdit,
   onDelete,
 }: {
   plans: DatePlan[];
+  /** Box reports of the plans: shown inside their production task. */
+  boxes?: BoxReport[];
   /** The day shown: tasks planned for another day are marked with their date. */
   day?: string;
   onEdit?: (plan: DatePlan) => void;
@@ -70,6 +76,8 @@ export function PlanOverview({
     return [...map.entries()]
       .map(([key, all]) => {
         const first = all[0];
+        const ids = new Set(all.map((p) => p.id));
+        const taskBoxes = (boxes ?? []).filter((box) => box.datePlanId != null && ids.has(box.datePlanId));
         const qty = (p: DatePlan) => p.actualQuantity ?? p.quantity ?? 0;
         const items = all
           .filter((p) => filter === 'all' || stateOf(p) === filter)
@@ -82,6 +90,8 @@ export function PlanOverview({
             : `Завдання №${first.taskId ?? first.id}`,
           productName: first.productName,
           items,
+          boxes: taskBoxes,
+          boxed: taskBoxes.reduce((sum, box) => sum + (box.quantity ?? 0), 0),
           total: all.reduce((sum, p) => sum + (p.quantity ?? 0), 0),
           done: all.filter((p) => p.completed).reduce((sum, p) => sum + qty(p), 0),
           active: all.filter((p) => p.started && !p.completed).reduce((sum, p) => sum + (p.quantity ?? 0), 0),
@@ -95,7 +105,7 @@ export function PlanOverview({
         Number(a.waitingCount + a.activeCount === 0) - Number(b.waitingCount + b.activeCount === 0) ||
         a.title.localeCompare(b.title, 'uk', { numeric: true }),
       );
-  }, [plans, filter]);
+  }, [plans, boxes, filter]);
 
   const [expanded, setExpanded] = useState<string[]>([]);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
@@ -135,6 +145,11 @@ export function PlanOverview({
                         <Text fw={700}>
                           · {group.done} / {group.total} шт
                         </Text>
+                        {!group.rework && (
+                          <Text size="sm" c="dimmed">
+                            у коробках {group.boxed} шт · коробок {group.boxes.length}
+                          </Text>
+                        )}
                       </Group>
                       <Group gap={6}>
                         {group.waitingCount > 0 && (
@@ -164,7 +179,7 @@ export function PlanOverview({
                               {plan.status ? (
                                 <WorkBadge status={plan.status} />
                               ) : (
-                                <Text size="sm">Коробка №{plan.boxId ?? plan.id}</Text>
+                                <Text size="sm">{plan.id === (plan.taskId ?? plan.id) ? 'Завдання' : 'Передана частина'}</Text>
                               )}
                               {day && plan.planDate !== day && (
                                 <Text size="xs" c="dimmed">
@@ -203,6 +218,7 @@ export function PlanOverview({
                       </Table.Tbody>
                     </Table>
                   </Table.ScrollContainer>
+                  {!group.rework && <TaskBoxes boxes={group.boxes} />}
                   {group.items.length > ROWS_PER_GROUP && (
                     <Button
                       variant="subtle"
@@ -218,6 +234,56 @@ export function PlanOverview({
             );
           })}
       </Accordion>
+    </Stack>
+  );
+}
+
+/** The boxes a flasher packed for a production task: number, quantity, serial ranges. */
+function TaskBoxes({ boxes }: { boxes: BoxReport[] }) {
+  if (!boxes.length) {
+    return (
+      <Text size="sm" c="dimmed" mt="xs">
+        Коробок ще немає: їх формує прошивальник
+      </Text>
+    );
+  }
+  return (
+    <Stack gap={4} mt="sm">
+      <Text size="sm" fw={600}>
+        Коробки
+      </Text>
+      <Table.ScrollContainer minWidth={0}>
+        <Table verticalSpacing={4} className="fit-table" data-scroll>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>№</Table.Th>
+              <Table.Th ta="right">Шт</Table.Th>
+              <Table.Th>Діапазони</Table.Th>
+              <Table.Th>Прошивальник</Table.Th>
+              <Table.Th>Час</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {boxes.map((box) => (
+              <Table.Tr key={`${box.boxNumber}-${box.createdAt}`}>
+                <Table.Td fw={600}>{box.boxNumber}</Table.Td>
+                <Table.Td ta="right">{box.quantity ?? '—'}</Table.Td>
+                <Table.Td>
+                  <Text size="sm" ff="monospace">
+                    {box.serialNumbersText || '—'}
+                  </Text>
+                </Table.Td>
+                <Table.Td>{box.performedBy || '—'}</Table.Td>
+                <Table.Td>
+                  <Text size="xs" c="dimmed">
+                    {box.createdAt ? formatDateTime(box.createdAt) : '—'}
+                  </Text>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
     </Stack>
   );
 }
