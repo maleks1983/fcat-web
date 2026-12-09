@@ -25,11 +25,12 @@ import {
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconHistory, IconMessage2, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { Link, useSearchParams } from 'react-router';
 import { keys, orderUpdateFrom, ordersApi, plansApi, productsApi } from '../api/endpoints';
 import type { ClientType, DatePlan, Order, OrderStatus, OrderUpdate } from '../api/types';
+import { Comment } from '../components/Comment';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
@@ -292,7 +293,7 @@ export default function OrdersPage() {
       hidden: true,
       hideOnMobile: true,
       editor: { type: 'textarea' },
-      render: (o) => (o.description ? <OrderComment text={o.description} /> : dash),
+      render: (o) => (o.description ? <Comment text={o.description} maw={300} /> : dash),
     },
     { key: 'clientOnly', label: "Ім'я клієнта", hidden: true, hideOnMobile: true, value: (o) => o.clientName },
     { key: 'clientPhone', label: 'Телефон клієнта', hidden: true, hideOnMobile: true },
@@ -529,20 +530,8 @@ function OrderWhat({ order }: { order: Order }) {
           </Text>
         )}
       </Text>
-      {order.description && <OrderComment text={order.description} />}
+      {order.description && <Comment text={order.description} maw={300} />}
     </>
-  );
-}
-
-/** The order's comment: bold and in the text colour, so it is not missed among the dimmed details. */
-function OrderComment({ text }: { text: string }) {
-  return (
-    <Group gap={4} wrap="nowrap" align="flex-start" maw={300}>
-      <IconMessage2 size={14} style={{ flex: 'none', marginTop: 3 }} color="var(--mantine-color-orange-6)" />
-      <Text size="sm" fw={700} lineClamp={2} title={text} style={{ whiteSpace: 'pre-line' }}>
-        {text}
-      </Text>
-    </Group>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Badge,
+  Box,
   Button,
   Chip,
   Group,
@@ -9,12 +10,12 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from '@mantine/core';
-import { IconBox, IconMessage, IconPlayerPlay, IconSearch, IconTruckDelivery } from '@tabler/icons-react';
+import { IconBox, IconPlayerPlay, IconSearch, IconTruckDelivery } from '@tabler/icons-react';
 import { plansApi, keys } from '../api/endpoints';
 import type { DatePlan } from '../api/types';
 import { WorkBadge } from './common';
+import { Comment } from './Comment';
 import { WORK_LABELS, workLabel } from '../lib/labels';
 import { matchesSearch } from '../lib/format';
 import { useAction } from '../lib/mutations';
@@ -149,14 +150,9 @@ function TaskRow({ plan, canTake }: { plan: DatePlan; canTake: boolean }) {
           {plan.productName ?? 'Без продукту'}
         </Text>
         {plan.comment && (
-          <Tooltip label={plan.comment} multiline maw={320} withArrow>
-            <Group gap={4} wrap="nowrap" mt={2}>
-              <IconMessage size={13} color="var(--mantine-color-dimmed)" style={{ flex: 'none' }} />
-              <Text size="xs" c="dimmed" lineClamp={1}>
-                {plan.comment}
-              </Text>
-            </Group>
-          </Tooltip>
+          <Box mt={4}>
+            <Comment text={plan.comment} />
+          </Box>
         )}
       </div>
       <div className={classes.qty}>
