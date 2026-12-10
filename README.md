@@ -20,6 +20,15 @@ npm run dev
 
 Open http://localhost:5180. Requests to `/api` and `/uploads` are proxied to the backend, so no CORS setup is needed.
 
+The dev server is for development only: it serves unminified sources, one file per module, and
+the very first start after `npm install` (or a dependency change) pre-bundles dependencies, so
+the first page load is noticeably slower. For everyday use on the shop floor run the production
+build below (nginx image or the backend's `static/`), which loads in a fraction of the time.
+
+Tabler icons are imported per file through a small Vite plugin (`vite-plugins/tablerIcons.ts`):
+keep writing `import { IconX } from '@tabler/icons-react'`, the plugin rewrites it so the dev
+server never loads the ~5 MB barrel of all icons.
+
 If the backend runs at a different address, create a `.env.local` file:
 
 ```
@@ -32,7 +41,23 @@ BACKEND_URL=http://192.168.1.10:8080
 npm run build
 ```
 
-The result goes to `dist/`. There are two ways to serve it.
+The result goes to `dist/`. There are three ways to serve it.
+
+### Quick option: `npm run serve` (other devices on the same network)
+
+```bash
+npm run serve
+```
+
+Builds the app and serves the production build on port 5181 for the whole network, with the
+same `/api` proxy as `npm run dev` (so `BACKEND_URL` in `.env.local` applies). Other devices open
+`http://<this-PC-IP>:5181`; the console prints the address as `Network:`. On Windows, allow Node.js
+through the firewall for private networks when asked. After code changes, stop it (Ctrl+C) and run
+it again. Measured on emulated Wi-Fi (20 Mbit/s): ~1 s and 0.3 MB instead of ~6–13 s and
+12–29 MB through the dev server.
+
+Keep `npm run dev` for your own development; for people who just use the site, give them this
+address or one of the options below.
 
 ### Option 1: through the fcat backend
 
