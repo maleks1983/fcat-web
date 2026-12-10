@@ -20,6 +20,7 @@ import {
   ReworksSection,
 } from './records/FlashingSections';
 import { ADMIN_AREA, sectionsOf } from './adminNav';
+import { DefectReasonsSection } from './DefectReasonsSection';
 import type { SectionArea } from './adminNav';
 
 const ELEMENTS: Record<string, ReactNode> = {
@@ -36,6 +37,7 @@ const ELEMENTS: Record<string, ReactNode> = {
   operations: <OperationsSection />,
   firmware: <FirmwareSection />,
   'board-types': <BoardTypesSection />,
+  'defect-reasons': <DefectReasonsSection />,
   users: <UsersSection />,
   reports: <ReportsSection />,
 };

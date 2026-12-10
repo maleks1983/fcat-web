@@ -812,3 +812,77 @@ export interface StockItemCard {
   closing: number;
   rows: StockMovementRow[];
 }
+
+/** «Якість»: why a board is defective. Used reasons are switched off, not deleted. */
+export interface DefectReason {
+  id: number;
+  name: string;
+  active: boolean;
+  position: number;
+  /** Some defect or replacement has it. */
+  used: boolean;
+}
+
+export interface DefectReasonSave {
+  name: string;
+  active?: boolean;
+  position?: number;
+}
+
+/** Defective boards a worker marked on a task: statistics only, the task's quantity stays. */
+export interface DefectRecord {
+  id: number;
+  datePlanId: number | null;
+  productionTaskId: number | null;
+  orderRequestId: number | null;
+  boxId: number | null;
+  productName: string | null;
+  operationName: string | null;
+  /** Rework stage when the task has no operation. */
+  stage: string | null;
+  reasonId: number;
+  reasonName: string;
+  quantity: number;
+  note: string | null;
+  userName: string | null;
+  createdAt: string;
+}
+
+export interface DefectSave {
+  datePlanId: number;
+  reasonId: number;
+  quantity: number;
+  note: string | null;
+}
+
+/** A board replaced at a station, with its reason. */
+export interface QualityReplacement {
+  id: number;
+  oldSerial: string;
+  newSerial: string;
+  boxNumber: number | null;
+  productName: string | null;
+  userName: string | null;
+  stationName: string | null;
+  reasonId: number | null;
+  reasonName: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface QualityCountRow {
+  name: string;
+  defects: number;
+  replacements: number;
+}
+
+export interface QualitySummary {
+  from: string;
+  to: string;
+  defects: number;
+  replacements: number;
+  replacementsWithoutReason: number;
+  byReason: QualityCountRow[];
+  byProduct: QualityCountRow[];
+  byOperation: QualityCountRow[];
+}

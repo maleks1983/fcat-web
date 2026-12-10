@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  IconAlertTriangle,
   IconChartBar,
   IconBooks,
   IconBriefcase,
@@ -122,6 +123,13 @@ export const NAV: NavEntry[] = [
     mobile: true,
     /** Pages opened from the warehouse: board history, a box. */
     also: ['/board-history', '/box'],
+  },
+  {
+    path: '/quality',
+    label: 'Якість',
+    short: 'Якість',
+    icon: <IconAlertTriangle size={20} />,
+    roles: ['ADMIN'],
   },
   {
     path: '/work-log',

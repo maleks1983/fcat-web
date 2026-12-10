@@ -20,6 +20,7 @@ const BoxPage = lazy(() => import('./pages/BoxPage'));
 const ProductCatalogPage = lazy(() => import('./pages/ProductCatalogPage'));
 const PlansByKindPage = lazy(() => import('./pages/PlansByKindPage'));
 const ProductionWorkPage = lazy(() => import('./pages/ProductionWorkPage'));
+const QualityPage = lazy(() => import('./pages/QualityPage'));
 
 function RequireRole({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
   const { hasRole } = useAuth();
@@ -82,6 +83,14 @@ export function App() {
             element={
               <RequireRole roles={['ADMIN']}>
                 <PlansByKindPage kind="production" />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/quality"
+            element={
+              <RequireRole roles={['ADMIN']}>
+                <QualityPage />
               </RequireRole>
             }
           />

@@ -49,6 +49,12 @@ import type {
   StockItem,
   StockItemCard,
   StockItemSave,
+  DefectReason,
+  DefectReasonSave,
+  DefectRecord,
+  DefectSave,
+  QualityReplacement,
+  QualitySummary,
 } from './types';
 
 /**
@@ -70,6 +76,8 @@ export const keys = {
   boxes: (scope: string, ...rest: unknown[]) => ['boxes', scope, ...rest] as const,
   warehouseAll: ['warehouse'] as const,
   warehouse: (scope: string, ...rest: unknown[]) => ['warehouse', scope, ...rest] as const,
+  qualityAll: ['quality'] as const,
+  quality: (scope: string, ...rest: unknown[]) => ['quality', scope, ...rest] as const,
 };
 
 /** Live topic → query key prefixes to reload. */
@@ -79,6 +87,7 @@ export const LIVE_TOPIC_KEYS: Record<string, string[]> = {
   boxes: ['boxes', 'orders'],
   shifts: ['shifts'],
   warehouse: ['warehouse'],
+  quality: ['quality'],
 };
 
 export const authApi = {
@@ -354,4 +363,19 @@ export const warehouseApi = {
   remove: (id: number) => api.delete(`/api/warehouse/documents/${id}`),
   post: (id: number) => api.post<StockDocument>(`/api/warehouse/documents/${id}/post`),
   unpost: (id: number) => api.post<StockDocument>(`/api/warehouse/documents/${id}/unpost`),
+};
+
+export const qualityApi = {
+  reasons: () => api.get<DefectReason[]>('/api/defect-reasons'),
+  createReason: (dto: DefectReasonSave) => api.post<DefectReason>('/api/defect-reasons', dto),
+  updateReason: (id: number, dto: DefectReasonSave) => api.put<DefectReason>(`/api/defect-reasons/${id}`, dto),
+  removeReason: (id: number) => api.delete(`/api/defect-reasons/${id}`),
+  record: (dto: DefectSave) => api.post<DefectRecord>('/api/defects', dto),
+  defects: (from: string, to: string) => api.get<DefectRecord[]>('/api/defects', { from, to }),
+  defectsOfPlan: (datePlanId: number) => api.get<DefectRecord[]>('/api/defects', { datePlanId }),
+  removeDefect: (id: number) => api.delete(`/api/defects/${id}`),
+  summary: (from: string, to: string) => api.get<QualitySummary>('/api/defects/summary', { from, to }),
+  replacements: (from: string, to: string) => api.get<QualityReplacement[]>('/api/defects/replacements', { from, to }),
+  setReplacementReason: (id: number, reasonId: number | null, note: string | null) =>
+    api.put<QualityReplacement>(`/api/defects/replacements/${id}`, { reasonId, note }),
 };
