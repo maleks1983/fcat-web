@@ -364,6 +364,13 @@ function DayPlanSection({
   loading: boolean;
   empty: string;
 }) {
+  // Flasher box reports of the production boxes: their serial ranges show in each box row.
+  const planIds = plans.filter((plan) => !plan.rework && plan.productionTaskId != null).map((plan) => plan.id);
+  const boxes = useQuery({
+    queryKey: keys.boxes('plans', planIds),
+    queryFn: () => boardsApi.boxesOfPlans(planIds),
+    enabled: planIds.length > 0,
+  });
   return (
     <Section
       title={title}
@@ -377,7 +384,7 @@ function DayPlanSection({
       {loading ? (
         <Skeleton height={160} radius="lg" />
       ) : plans.length ? (
-        <PlanOverview plans={plans} day={day} tasks={tasks} limit={HOME_GROUPS} moreLink={to} />
+        <PlanOverview plans={plans} day={day} tasks={tasks} boxes={boxes.data} limit={HOME_GROUPS} moreLink={to} />
       ) : (
         <EmptyState icon={<IconCalendarCheck size={32} stroke={1.4} color="var(--mantine-color-dimmed)" />} text={empty} />
       )}
