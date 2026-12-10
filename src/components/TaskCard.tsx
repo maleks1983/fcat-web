@@ -11,6 +11,7 @@ import {
   Group,
   Modal,
   NumberInput,
+  Progress,
   Select,
   Stack,
   Text,
@@ -19,6 +20,7 @@ import {
   IconArrowsSplit,
   IconBox,
   IconCheck,
+  IconListNumbers,
   IconPlayerPlay,
   IconTruckDelivery,
 } from '@tabler/icons-react';
@@ -35,6 +37,11 @@ const PLAN_KEYS = [['plans'], ['journal'], keys.orders];
 export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | 'active' | 'done' }) {
   const [completing, setCompleting] = useState(false);
   const [splitting, setSplitting] = useState(false);
+  // Task by quantity: report what was made and go on (false) or finish (true).
+  const [reporting, setReporting] = useState<boolean | null>(null);
+  const byQuantity = Boolean(plan.byQuantity);
+  const taskTotal = plan.taskQuantity ?? 0;
+  const taskDone = plan.taskDoneQuantity ?? 0;
   // Ticks of the checklist survive a reload until the box is done.
   const [ticked, setTicked] = useLocalStorage<number[]>({ key: `fcat.steps.${plan.id}`, defaultValue: [] });
   const steps = plan.steps ?? [];
@@ -62,6 +69,11 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
                 №{plan.trackingNumberIn ?? plan.orderRequestId}
               </Badge>
             )}
+            {byQuantity && (
+              <Badge color="gray" variant="outline" tt="none" leftSection={<IconListNumbers size={12} />}>
+                на кількість
+              </Badge>
+            )}
             {plan.boxId && (
               <Badge
                 component={Link}
@@ -82,10 +94,12 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
         </Stack>
         <Stack gap={0} align="flex-end" style={{ flex: 'none' }}>
           <Text fz={28} fw={800} lh={1}>
-            {plan.actualQuantity ?? plan.quantity ?? 0}
+            {byQuantity && mode !== 'done'
+              ? Math.max(0, taskTotal - taskDone)
+              : (plan.actualQuantity ?? plan.quantity ?? 0)}
           </Text>
           <Text size="xs" c="dimmed">
-            шт
+            {byQuantity && mode !== 'done' ? 'шт залишилось' : 'шт'}
           </Text>
         </Stack>
       </Group>
@@ -105,6 +119,14 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
           <Anchor href={plan.caseViewUrl} target="_blank" size="sm">
             Вигляд корпусу
           </Anchor>
+        )}
+        {byQuantity && mode !== 'done' && (
+          <Stack gap={4} my={4}>
+            <Text size="sm">
+              {plan.operationName ?? 'Операція'}: зроблено {taskDone} з {taskTotal} шт
+            </Text>
+            <Progress value={taskTotal > 0 ? Math.min(100, (taskDone / taskTotal) * 100) : 0} size="sm" radius="xl" />
+          </Stack>
         )}
         {plan.comment && (
           <Comment text={plan.comment} lines={0} />
@@ -148,10 +170,25 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
           loading={start.pending}
           onClick={() => start.run(plan.id).catch(() => undefined)}
         >
-          Взяти в роботу
+          {byQuantity ? 'Розпочати' : 'Взяти в роботу'}
         </Button>
       )}
-      {mode === 'active' && (
+      {mode === 'active' && byQuantity && (
+        <Group grow gap="xs">
+          <Button
+            size="md"
+            variant="default"
+            leftSection={<IconListNumbers size={18} />}
+            onClick={() => setReporting(false)}
+          >
+            Вказати зроблене
+          </Button>
+          <Button size="md" color="teal" leftSection={<IconCheck size={18} />} onClick={() => setReporting(true)}>
+            Завершити
+          </Button>
+        </Group>
+      )}
+      {mode === 'active' && !byQuantity && (
         <Group grow gap="xs">
           <Button
             size="md"
@@ -182,7 +219,73 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
         />
       )}
       {splitting && <SplitModal plan={plan} onClose={() => setSplitting(false)} />}
+      {reporting !== null && <ReportModal plan={plan} finish={reporting} onClose={() => setReporting(null)} />}
     </Card>
+  );
+}
+
+/**
+ * Task by quantity: the worker says how many they made since they started or last reported.
+ * «Вказати зроблене» keeps them on the task; «Завершити» ends their work (0 is allowed then).
+ */
+function ReportModal({ plan, finish, onClose }: { plan: DatePlan; finish: boolean; onClose: () => void }) {
+  const [quantity, setQuantity] = useState<number | ''>('');
+  const report = useAction(({ id, qty }: { id: number; qty: number }) => plansApi.report(id, qty, finish), {
+    invalidate: [...PLAN_KEYS, ['shifts'], ['production-tasks']],
+    success: finish ? 'Роботу над завданням завершено' : 'Зроблене записано',
+  });
+  const left = Math.max(0, (plan.taskQuantity ?? 0) - (plan.taskDoneQuantity ?? 0));
+  const value = quantity === '' ? null : Number(quantity);
+  const valid = value !== null && (finish ? value >= 0 : value >= 1);
+
+  return (
+    <Modal opened onClose={onClose} title={finish ? 'Завершити роботу' : 'Вказати зроблене'} centered>
+      <Stack>
+        <Text size="sm">
+          {plan.productName}
+          {plan.operationName ? ` · ${plan.operationName}` : ''}. Скільки зроблено
+          {plan.startedAt ? ` з ${formatTime(plan.startedAt)}` : ''}?
+        </Text>
+        <NumberInput
+          label="Зроблено, шт"
+          description={`У завданні залишилось ${left} шт`}
+          min={finish ? 0 : 1}
+          allowDecimal={false}
+          size="md"
+          value={quantity}
+          onChange={(next) => setQuantity(next === '' ? '' : Number(next))}
+          data-autofocus
+        />
+        {value !== null && value > left && (
+          <Text size="xs" c="orange">
+            Це більше, ніж залишилось у завданні, на {value - left} шт
+          </Text>
+        )}
+        {!finish && (
+          <Text size="xs" c="dimmed">
+            Ви й далі працюєте над завданням; наступного разу вкажете, що зробили після цього.
+          </Text>
+        )}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Скасувати
+          </Button>
+          <Button
+            color="teal"
+            disabled={!valid}
+            loading={report.pending}
+            onClick={() =>
+              report
+                .run({ id: plan.id, qty: value! })
+                .then(onClose)
+                .catch(() => undefined)
+            }
+          >
+            {finish ? 'Завершити' : 'Записати'}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }
 

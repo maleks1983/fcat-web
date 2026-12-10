@@ -141,6 +141,8 @@ export const productionTasksApi = {
   /** Start date, client, comment (copied to every unfinished box), a larger quantity. */
   update: (id: number, dto: ProductionTaskSave) => api.put<ProductionTask>(`/api/production-tasks/${id}`, dto),
   remove: (id: number) => api.delete(`/api/production-tasks/${id}`),
+  /** Task by quantity: nobody new starts it; those at work still report. */
+  close: (id: number) => api.post<ProductionTask>(`/api/production-tasks/${id}/close`),
 };
 
 export const plansApi = {
@@ -166,6 +168,9 @@ export const plansApi = {
       actualQuantity: actualQuantity ?? null,
       doneStepIds: doneStepIds ?? null,
     }),
+  /** Task by quantity: what I made; finish ends my work on it, otherwise I go on. */
+  report: (id: number, quantity: number, finish: boolean) =>
+    api.post<DatePlan>(`/api/date-plans/${id}/report`, { actualQuantity: quantity, finish }),
   split: (id: number, quantity: number, targetUsername: string) =>
     api.post<DatePlan>(`/api/date-plans/${id}/split`, { quantity, targetUsername }),
 };

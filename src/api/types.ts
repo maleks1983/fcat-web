@@ -227,6 +227,14 @@ export interface DatePlan {
   steps?: { id: number; name: string }[] | null;
   completed: boolean | null;
   completedAt: string | null;
+  /**
+   * Part of a task by quantity: the waiting row is what is left (everyone starts from it), a
+   * started row is one worker's work, a done row is one report of theirs.
+   */
+  byQuantity?: boolean | null;
+  /** Task by quantity: its whole quantity and what the workers have reported so far. */
+  taskQuantity?: number | null;
+  taskDoneQuantity?: number | null;
 }
 
 /** What the admin starts in «Основне виробництво → Завдання»; it is split into parts (day tasks). */
@@ -249,6 +257,12 @@ export interface ProductionTask {
   /** Operations boxes already took or did: they stay, in the same order. */
   lockedOperationIds?: number[];
   createdAt: string;
+  /** A task by quantity: one operation, no boxes; workers report what they made. */
+  byQuantity?: boolean;
+  /** Task by quantity: made through every operation (the slowest operation's reports). */
+  doneQuantity?: number | null;
+  /** Task by quantity: what the workers reported at each operation (they count apart). */
+  operationsDone?: { operationId: number; done: number }[] | null;
 }
 
 export interface ProductionTaskSave {
@@ -265,6 +279,8 @@ export interface ProductionTaskSave {
   /** Steps of the chosen group operations (e.g. passport, instruction for «Збирання»). */
   stepIds?: number[];
   comment: string | null;
+  /** A task by quantity: one operation, no boxes, workers report what they made. */
+  byQuantity?: boolean;
 }
 
 export interface DatePlanSave {

@@ -6,6 +6,7 @@ import {
   Group,
   Modal,
   NumberInput,
+  SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
@@ -58,6 +59,9 @@ export function ProductionTaskForm({
   const [orderId, setOrderId] = useState<string | null>(null);
   const [clientId, setClientId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState<number | ''>('');
+  // By boxes (split into parts that go through the operations) or by quantity (one operation,
+  // several workers at once, each reporting what they made).
+  const [byQuantity, setByQuantity] = useState(false);
   const [partSize, setPartSize] = useState<number | ''>('');
   const [comment, setComment] = useState('');
   const [chosen, setChosen] = useState<ChainOperation[]>([]);
@@ -113,6 +117,7 @@ export function ProductionTaskForm({
     else if (rework && !productId) found.orderId = 'У посилки не вказано продукт';
     else if (!productId) found.productId = 'Оберіть продукт';
     if (rework && chosen.length === 0) found.operations = 'Оберіть хоча б одну операцію';
+    if (byQuantity && chosen.length === 0) found.operations = 'Оберіть хоча б одну операцію';
     if (!(Number(quantity) > 0)) found.quantity = 'Кількість має бути більше 0';
     if (partSize !== '' && !(Number(partSize) > 0)) found.partSize = 'Має бути більше 0';
     setErrors(found);
@@ -124,7 +129,8 @@ export function ProductionTaskForm({
         orderRequestId: rework ? Number(orderId) : null,
         clientId: rework ? null : clientId ? Number(clientId) : null,
         quantity: Number(quantity),
-        partSize: partSize === '' ? null : Number(partSize),
+        partSize: byQuantity || partSize === '' ? null : Number(partSize),
+        byQuantity,
         operationIds: chosen.map((op) => op.id),
         stepIds: chosenStepIds(chosen, allOperations.data ?? [], skippedSteps),
         comment: comment.trim() || null,
@@ -145,6 +151,23 @@ export function ProductionTaskForm({
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: product ? 7 : 12 }}>
           <Stack>
+            {!rework && (
+              <Stack gap={4}>
+                <SegmentedControl
+                  value={byQuantity ? 'quantity' : 'boxes'}
+                  onChange={(value) => setByQuantity(value === 'quantity')}
+                  data={[
+                    { value: 'boxes', label: 'По коробках' },
+                    { value: 'quantity', label: 'На кількість' },
+                  ]}
+                />
+                <Text size="xs" c="dimmed">
+                  {byQuantity
+                    ? 'Без коробок, серійників і прошивки: кожна операція рахується окремо по кількості. Працівник сам обирає операцію, розпочинає її й вказує, скільки зробив; працювати можуть кілька людей одночасно.'
+                    : 'Кількість ділиться на коробки, кожна проходить обрані операції по черзі.'}
+                </Text>
+              </Stack>
+            )}
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <DateInput
                 label="Дата початку"
@@ -218,7 +241,9 @@ export function ProductionTaskForm({
                   Операції
                 </Text>
                 <Text size="xs" c="dimmed">
-                  Натискайте операції в тому порядку, в якому їх виконують. Порядок можна змінити перетягуванням.
+                  {byQuantity
+                    ? 'Оберіть операції (наприклад, нарізка проводів, зачистка, лудіння): кожну зроблять на всю кількість, у будь-якому порядку.'
+                    : 'Натискайте операції в тому порядку, в якому їх виконують. Порядок можна змінити перетягуванням.'}
                 </Text>
                 {product.operations.length === 0 && (
                   <Text size="sm" c="dimmed">
@@ -241,6 +266,7 @@ export function ProductionTaskForm({
               </Stack>
             )}
 
+            {!byQuantity && (
             <NumberInput
               label="Розділити на частини по"
               description="Остача стає останньою частиною. Порожнє поле: одна частина."
@@ -250,7 +276,8 @@ export function ProductionTaskForm({
               onChange={(value) => setPartSize(value === '' ? '' : Number(value))}
               error={errors.partSize}
             />
-            {parts.length > 0 && (
+            )}
+            {!byQuantity && parts.length > 0 && (
               <Text size="sm" c="dimmed">
                 {parts.length === 1 ? '1 частина' : `${parts.length} частин`}: {parts.join(', ')} шт
               </Text>
