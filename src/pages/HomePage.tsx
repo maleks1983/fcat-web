@@ -185,12 +185,12 @@ function WorkerHome() {
       ) : available.length ? (
         <>
           {availableProduction.length > 0 && (
-            <Section kind="production" title="Основне виробництво: доступні завдання" count={availableProduction.length}>
+            <Section kind="production" collapseKey="home.worker.production" title="Основне виробництво: доступні завдання" count={availableProduction.length}>
               <ProductionQueue plans={availableProduction} />
             </Section>
           )}
           {availableRework.length > 0 && (
-            <Section kind="rework" title="Переробка: доступні завдання" count={availableRework.length}>
+            <Section kind="rework" collapseKey="home.worker.rework" title="Переробка: доступні завдання" count={availableRework.length}>
               <TaskList plans={availableRework} canTake />
             </Section>
           )}
@@ -381,6 +381,7 @@ function DayPlanSection({
   return (
     <Section
       kind={kind}
+      collapseKey={`home.day.${kind}`}
       title={title}
       count={loading ? undefined : `${countGroups(plans)} ${unit}`}
       action={
