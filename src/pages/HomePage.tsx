@@ -46,6 +46,7 @@ import { ProductionQueue } from '../components/ProductionQueue';
 import { formatNumber, formatTime, today } from '../lib/format';
 import { useNewTaskAlert } from '../lib/useNewTaskAlert';
 import { workLabel } from '../lib/labels';
+import type { WorkKind } from '../lib/workKind';
 import type { DatePlan, ProductionTask, WorkShift } from '../api/types';
 
 /** Parcels or production tasks shown on the home page; the rest are on the tasks page. */
@@ -184,12 +185,12 @@ function WorkerHome() {
       ) : available.length ? (
         <>
           {availableProduction.length > 0 && (
-            <Section title="Продакшн: доступні завдання" count={availableProduction.length}>
+            <Section kind="production" collapseKey="home.worker.production" title="Основне виробництво: доступні завдання" count={availableProduction.length}>
               <ProductionQueue plans={availableProduction} />
             </Section>
           )}
           {availableRework.length > 0 && (
-            <Section title="Переробка: доступні завдання" count={availableRework.length}>
+            <Section kind="rework" collapseKey="home.worker.rework" title="Переробка: доступні завдання" count={availableRework.length}>
               <TaskList plans={availableRework} canTake />
             </Section>
           )}
@@ -348,6 +349,7 @@ function ShiftListModal({ rows, onClose }: { rows: ShiftRow[]; onClose: () => vo
 
 /** One process's tasks of the day on the admin home, with a link to its full page. */
 function DayPlanSection({
+  kind,
   title,
   to,
   plans,
@@ -357,6 +359,7 @@ function DayPlanSection({
   loading,
   empty,
 }: {
+  kind: WorkKind;
   title: string;
   /** The full tasks page; absent → no links, and every group is shown here. */
   to?: string;
@@ -377,6 +380,8 @@ function DayPlanSection({
   });
   return (
     <Section
+      kind={kind}
+      collapseKey={`home.day.${kind}`}
       title={title}
       count={loading ? undefined : `${countGroups(plans)} ${unit}`}
       action={
@@ -433,7 +438,7 @@ function AdminHome({ readOnly = false }: { readOnly?: boolean }) {
         <StatCard
           label="Завдань сьогодні"
           value={plans.isLoading ? '…' : countGroups(list)}
-          hint={`продакшн ${countGroups(production)} · посилок ${countGroups(rework)}`}
+          hint={`основне вир-во ${countGroups(production)} · посилок ${countGroups(rework)}`}
           icon={<IconCalendarCheck size={24} />}
         />
         <StatCard label="В роботі" value={plans.isLoading ? '…' : inWork} hint={`коробок · очікує ${waiting} · готово ${done}`} icon={<IconPlayerPlay size={24} />} color="slate" />
@@ -467,16 +472,18 @@ function AdminHome({ readOnly = false }: { readOnly?: boolean }) {
         <Grid.Col span={{ base: 12, lg: 8 }}>
           <Stack gap="lg">
             <DayPlanSection
-              title="Продакшн: завдання на сьогодні"
+              kind="production"
+              title="Основне виробництво: завдання на сьогодні"
               to={link('/production/plans')}
               plans={production}
               tasks={tasks.data}
               unit="завд."
               day={date}
               loading={plans.isLoading}
-              empty="На сьогодні завдань виробництва немає"
+              empty="На сьогодні завдань основного виробництва немає"
             />
             <DayPlanSection
+              kind="rework"
               title="Переробка: завдання на сьогодні"
               to={link('/customization/plans')}
               plans={rework}

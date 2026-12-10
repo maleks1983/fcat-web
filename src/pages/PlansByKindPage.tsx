@@ -15,9 +15,9 @@ import { today } from '../lib/format';
 
 const KINDS = {
   production: {
-    title: 'Завдання виробництва',
+    title: 'Завдання основного виробництва',
     description: 'Нові плати: усі незавершені завдання й виконані сьогодні; у кожному завданні коробки та їхні операції',
-    empty: 'Немає незавершених завдань виробництва',
+    empty: 'Немає незавершених завдань основного виробництва',
   },
   customization: {
     title: 'Завдання переробки',
@@ -60,6 +60,7 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
     <Stack gap={0}>
       <PageHeader
         title={text.title}
+        kind={rework ? 'rework' : 'production'}
         description={text.description}
         actions={
           <Group gap="xs">

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ActionIcon, Badge, Group, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Badge, Group, Stack, Text, ThemeIcon, Title, Tooltip } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 import type { OrderStatus } from '../api/types';
+import { WORK_KINDS, type WorkKind } from '../lib/workKind';
 import {
   ORDER_STATUS_COLORS,
   WORK_COLORS,
@@ -14,17 +15,27 @@ export function PageHeader({
   title,
   description,
   actions,
+  kind,
 }: {
   title: string;
+  /** Main production or rework: the title gets that kind's icon and colour. */
+  kind?: WorkKind;
   description?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <Group justify="space-between" align="flex-end" mb="lg" gap="sm" wrap="wrap">
       <Stack gap={2}>
-        <Title order={2} fz={{ base: 22, sm: 26 }}>
-          {title}
-        </Title>
+        <Group gap="sm" wrap="nowrap">
+          {kind && (
+            <ThemeIcon variant="light" color={WORK_KINDS[kind].color} size={40} radius="md">
+              {WORK_KINDS[kind].icon(24)}
+            </ThemeIcon>
+          )}
+          <Title order={2} fz={{ base: 22, sm: 26 }}>
+            {title}
+          </Title>
+        </Group>
         {description && (
           <Text c="dimmed" size="sm">
             {description}
