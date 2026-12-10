@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Accordion, ActionIcon, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text, Tooltip } from '@mantine/core';
-import { IconPencil } from '@tabler/icons-react';
+import { IconChevronDown, IconChevronRight, IconPencil } from '@tabler/icons-react';
 import type { BoxReport, DatePlan, ProductionTask } from '../api/types';
 import { keys, ordersApi } from '../api/endpoints';
 import { groupKey } from '../lib/planGroups';
@@ -51,6 +51,8 @@ interface Group {
   /** Production task header, when the parts belong to one. */
   task: ProductionTask | null;
   items: DatePlan[];
+  /** Every plan of the group, whatever the filter: a box's row shows its whole way. */
+  all: DatePlan[];
   /** Box number inside the task (1..n) by the box id. */
   boxNumbers: Map<number, number>;
   /** Boxes the flashers packed for this task (production). */
@@ -151,6 +153,7 @@ export function PlanOverview({
           productName: first.productName,
           task,
           items,
+          all,
           boxNumbers,
           boxes: taskBoxes,
           boxed: taskBoxes.reduce((sum, box) => sum + (box.quantity ?? 0), 0),
@@ -194,6 +197,11 @@ export function PlanOverview({
           .map((group) => {
             const color = group.rework ? 'orange' : (WORK_COLORS[group.items[0]?.status ?? ''] ?? 'brand');
             const rows = showAll[group.key] ? group.items : group.items.slice(0, ROWS_PER_GROUP);
+            // A task's boxes in number order: one row each, its operations inside.
+            const groupBoxIds = [...new Set(group.items.map((p) => p.boxId ?? p.id))].sort(
+              (a, b) => (group.boxNumbers.get(a) ?? 0) - (group.boxNumbers.get(b) ?? 0),
+            );
+            const boxRows = showAll[group.key] ? groupBoxIds : groupBoxIds.slice(0, ROWS_PER_GROUP);
             return (
               <Accordion.Item key={group.key} value={group.key}>
                 <Group gap={0} wrap="nowrap" align="flex-start">
@@ -281,72 +289,44 @@ export function PlanOverview({
                 </Group>
                 <Accordion.Panel>
                   {group.task && <TaskHeader task={group.task} onDelete={onDeleteTask} onEdit={onEditTask} />}
-                  <Table.ScrollContainer minWidth={0}>
-                    <Table verticalSpacing={6} highlightOnHover className="fit-table" data-scroll>
-                      <Table.Tbody>
-                        {rows.map((plan) => (
-                          <Table.Tr key={plan.id}>
-                            <Table.Td>
-                              {plan.status && !plan.operationName ? (
-                                <WorkBadge status={plan.status} />
-                              ) : (
-                                <Group gap={6} wrap="nowrap">
-                                  <Text size="sm" fw={500}>
-                                    Коробка {group.boxNumbers.get(plan.boxId ?? plan.id)}
-                                  </Text>
-                                  {plan.operationName && (
-                                    <Badge variant="light" color="gray" tt="none">
-                                      {plan.operationName}
-                                    </Badge>
-                                  )}
-                                </Group>
-                              )}
-                              {day && plan.planDate !== day && (
-                                <Text size="xs" c="dimmed">
-                                  план на {formatDate(plan.planDate)}
-                                </Text>
-                              )}
-                            </Table.Td>
-                            <Table.Td ta="right" fw={700}>
-                              {plan.actualQuantity ?? plan.quantity}
-                            </Table.Td>
-                            <Table.Td>
-                              <StateBadge plan={plan} />
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="sm">{plan.startedBy ?? '—'}</Text>
-                              {plan.startedAt && (
-                                <Text size="xs" c="dimmed">
-                                  {plan.completedAt
-                                    ? `${formatTime(plan.startedAt)}–${formatTime(plan.completedAt)}`
-                                    : `з ${formatTime(plan.startedAt)}`}
-                                </Text>
-                              )}
-                            </Table.Td>
-                            {withActions && (
-                              <Table.Td w={1}>
-                                <Group gap={2} wrap="nowrap" justify="flex-end">
-                                  <RowActions
-                                    onEdit={onEdit && (() => onEdit(plan))}
-                                    onDelete={onDelete && (() => onDelete(plan))}
-                                  />
-                                </Group>
-                              </Table.Td>
-                            )}
-                          </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  </Table.ScrollContainer>
-                  {!group.rework && <TaskBoxes boxes={group.boxes} plans={group.items} numbers={group.boxNumbers} />}
-                  {group.items.length > ROWS_PER_GROUP && (
+                  {group.task ? (
+                    <BoxList
+                      group={group}
+                      boxIds={boxRows}
+                      day={day}
+                      withActions={withActions}
+                      onEdit={onEdit}
+                      onDelete={onDelete}
+                    />
+                  ) : (
+                    <Table.ScrollContainer minWidth={0}>
+                      <Table verticalSpacing={6} highlightOnHover className="fit-table" data-scroll>
+                        <Table.Tbody>
+                          {rows.map((plan) => (
+                            <PlanRow
+                              key={plan.id}
+                              plan={plan}
+                              boxNumber={group.boxNumbers.get(plan.boxId ?? plan.id)}
+                              day={day}
+                              withActions={withActions}
+                              onEdit={onEdit}
+                              onDelete={onDelete}
+                            />
+                          ))}
+                        </Table.Tbody>
+                      </Table>
+                    </Table.ScrollContainer>
+                  )}
+                  {(group.task ? groupBoxIds.length : group.items.length) > ROWS_PER_GROUP && (
                     <Button
                       variant="subtle"
                       size="xs"
                       mt="xs"
                       onClick={() => setShowAll((value) => ({ ...value, [group.key]: !value[group.key] }))}
                     >
-                      {showAll[group.key] ? 'Згорнути' : `Показати всі (${group.items.length})`}
+                      {showAll[group.key]
+                        ? 'Згорнути'
+                        : `Показати всі (${group.task ? groupBoxIds.length : group.items.length})`}
                     </Button>
                   )}
                 </Accordion.Panel>
@@ -363,6 +343,234 @@ export function PlanOverview({
   );
 }
 
+/** One step of a box (or one stage of a parcel): operation, quantity, state, who and when. */
+function PlanRow({
+  plan,
+  boxNumber,
+  day,
+  withActions,
+  onEdit,
+  onDelete,
+  hideBox = false,
+}: {
+  plan: DatePlan;
+  boxNumber?: number;
+  day?: string;
+  withActions: boolean;
+  onEdit?: (plan: DatePlan) => void;
+  onDelete?: (plan: DatePlan) => void;
+  hideBox?: boolean;
+}) {
+  return (
+      <Table.Tr>
+        <Table.Td>
+          {plan.status && !plan.operationName ? (
+            <WorkBadge status={plan.status} />
+          ) : (
+            <Group gap={6} wrap="nowrap">
+              {!hideBox && (
+                <Text size="sm" fw={500}>
+                  Коробка {boxNumber}
+                </Text>
+              )}
+              {plan.operationName && (
+                <Badge variant="light" color="gray" tt="none">
+                  {plan.operationName}
+                </Badge>
+              )}
+            </Group>
+          )}
+          {day && plan.planDate !== day && (
+            <Text size="xs" c="dimmed">
+              план на {formatDate(plan.planDate)}
+            </Text>
+          )}
+        </Table.Td>
+        <Table.Td ta="right" fw={700}>
+          {plan.actualQuantity ?? plan.quantity}
+        </Table.Td>
+        <Table.Td>
+          <StateBadge plan={plan} />
+        </Table.Td>
+        <Table.Td>
+          <Text size="sm">{plan.startedBy ?? '—'}</Text>
+          {plan.startedAt && (
+            <Text size="xs" c="dimmed">
+              {plan.completedAt
+                ? `${formatTime(plan.startedAt)}–${formatTime(plan.completedAt)}`
+                : `з ${formatTime(plan.startedAt)}`}
+            </Text>
+          )}
+        </Table.Td>
+        {withActions && (
+          <Table.Td w={1}>
+            <Group gap={2} wrap="nowrap" justify="flex-end">
+              <RowActions
+                onEdit={onEdit && (() => onEdit(plan))}
+                onDelete={onDelete && (() => onDelete(plan))}
+              />
+            </Group>
+          </Table.Td>
+        )}
+      </Table.Tr>
+  );
+}
+
+/**
+ * A task's boxes, one row each: number, current operation, serial ranges, quantity and how far the
+ * box got along the task's operations. A click opens the box: each operation with who did it and
+ * the flasher's box reports.
+ */
+function BoxList({
+  group,
+  boxIds,
+  day,
+  withActions,
+  onEdit,
+  onDelete,
+}: {
+  group: Group;
+  boxIds: number[];
+  day?: string;
+  withActions: boolean;
+  onEdit?: (plan: DatePlan) => void;
+  onDelete?: (plan: DatePlan) => void;
+}) {
+  const [open, setOpen] = useState<number[]>([]);
+  const operations = group.task?.operations ?? [];
+  const stepOf = (plan: DatePlan) => operations.findIndex((op) => op.id === plan.operationId);
+  const columns = 6;
+  return (
+    <Table.ScrollContainer minWidth={0}>
+      <Table verticalSpacing={6} highlightOnHover className="fit-table" data-scroll>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Коробка</Table.Th>
+            <Table.Th>Зараз</Table.Th>
+            <Table.Th>Діапазон</Table.Th>
+            <Table.Th ta="right">Шт</Table.Th>
+            <Table.Th>Виконано</Table.Th>
+            <Table.Th>Хто</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {boxIds.map((boxId) => {
+            const plans = group.all
+              .filter((p) => (p.boxId ?? p.id) === boxId)
+              .sort((a, b) => stepOf(a) - stepOf(b) || a.id - b.id);
+            const current = plans[plans.length - 1];
+            if (!current) return null;
+            const ids = new Set(plans.map((p) => p.id));
+            const reports = group.boxes.filter((box) => box.datePlanId != null && ids.has(box.datePlanId));
+            const passed = Math.max(0, stepOf(current)) + (current.completed ? 1 : 0);
+            const percent = operations.length
+              ? Math.round((passed / operations.length) * 100)
+              : current.completed
+                ? 100
+                : 0;
+            const finished = percent >= 100;
+            const isOpen = open.includes(boxId);
+            const toggle = () => setOpen((list) => (isOpen ? list.filter((id) => id !== boxId) : [...list, boxId]));
+            return (
+              <Fragment key={boxId}>
+                <Table.Tr onClick={toggle} style={{ cursor: 'pointer' }}>
+                  <Table.Td>
+                    <Group gap={6} wrap="nowrap">
+                      {isOpen ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
+                      <Text size="sm" fw={600}>
+                        Коробка {group.boxNumbers.get(boxId)}
+                      </Text>
+                    </Group>
+                    {day && !current.completed && current.planDate !== day && (
+                      <Text size="xs" c="dimmed" pl={20}>
+                        план на {formatDate(current.planDate)}
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    {finished ? (
+                      <Badge color="green" variant="light" tt="none">
+                        Готово
+                      </Badge>
+                    ) : (
+                      <Group gap={6} wrap="nowrap">
+                        {current.operationName && (
+                          <Badge variant="light" color="gray" tt="none">
+                            {current.operationName}
+                          </Badge>
+                        )}
+                        <StateBadge plan={current} />
+                      </Group>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" ff="monospace">
+                      {reports.map((box) => box.serialNumbersText).filter(Boolean).join(', ') || '—'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td ta="right" fw={700}>
+                    {current.actualQuantity ?? current.quantity}
+                  </Table.Td>
+                  <Table.Td miw={140}>
+                    <Group gap={8} wrap="nowrap">
+                      <Progress value={percent} color={finished ? 'green' : 'brand'} size="sm" radius="xl" w={80} />
+                      <Text size="sm" fw={600}>
+                        {percent}%
+                      </Text>
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{finished ? '—' : (current.startedBy ?? '—')}</Text>
+                  </Table.Td>
+                </Table.Tr>
+                {isOpen && (
+                  <Table.Tr>
+                    <Table.Td colSpan={columns} bg="var(--mantine-color-default-hover)">
+                      <Stack gap="xs" py={4} pl={20}>
+                        <Table verticalSpacing={4} className="fit-table">
+                          <Table.Tbody>
+                            {plans.map((plan) => (
+                              <PlanRow
+                                key={plan.id}
+                                plan={plan}
+                                day={day}
+                                hideBox
+                                withActions={withActions}
+                                onEdit={onEdit}
+                                onDelete={onDelete}
+                              />
+                            ))}
+                          </Table.Tbody>
+                        </Table>
+                        {reports.length > 0 ? (
+                          <Stack gap={2}>
+                            {reports.map((box) => (
+                              <Text key={`${box.boxNumber}-${box.createdAt}`} size="xs" c="dimmed">
+                                Коробка прошивальника №{box.boxNumber} · {box.quantity ?? '—'} шт ·{' '}
+                                <Text span ff="monospace" size="xs">
+                                  {box.serialNumbersText || '—'}
+                                </Text>{' '}
+                                · {box.performedBy || '—'} · {box.createdAt ? formatDateTime(box.createdAt) : '—'}
+                              </Text>
+                            ))}
+                          </Stack>
+                        ) : (
+                          <Text size="xs" c="dimmed">
+                            Діапазонів ще немає: їх задає прошивальник
+                          </Text>
+                        )}
+                      </Stack>
+                    </Table.Td>
+                  </Table.Tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </Table.Tbody>
+      </Table>
+    </Table.ScrollContainer>
+  );
+}
 /** What the admin set when starting the production task: customer, operations, parts. */
 function TaskHeader({
   task,
@@ -425,70 +633,6 @@ function TaskHeader({
         )}
       </Group>
     </Group>
-  );
-}
-
-/** The boxes a flasher packed for a production task: number, quantity, serial ranges. */
-function TaskBoxes({
-  boxes,
-  plans,
-  numbers,
-}: {
-  boxes: BoxReport[];
-  plans: DatePlan[];
-  numbers: Map<number, number>;
-}) {
-  const boxOf = (box: BoxReport) => {
-    const plan = plans.find((p) => p.id === box.datePlanId);
-    return plan ? numbers.get(plan.boxId ?? plan.id) : undefined;
-  };
-  if (!boxes.length) {
-    return (
-      <Text size="sm" c="dimmed" mt="xs">
-        Діапазонів ще немає: їх задає прошивальник
-      </Text>
-    );
-  }
-  return (
-    <Stack gap={4} mt="sm">
-      <Text size="sm" fw={600}>
-        Діапазони від прошивальника
-      </Text>
-      <Table.ScrollContainer minWidth={0}>
-        <Table verticalSpacing={4} className="fit-table" data-scroll>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Коробка</Table.Th>
-              <Table.Th>№ у прошивальника</Table.Th>
-              <Table.Th ta="right">Шт</Table.Th>
-              <Table.Th>Діапазони</Table.Th>
-              <Table.Th>Прошивальник</Table.Th>
-              <Table.Th>Час</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {boxes.map((box) => (
-              <Table.Tr key={`${box.boxNumber}-${box.createdAt}`}>
-                <Table.Td fw={600}>{boxOf(box) ?? '—'}</Table.Td>
-                <Table.Td>{box.boxNumber}</Table.Td>
-                <Table.Td ta="right">{box.quantity ?? '—'}</Table.Td>
-                <Table.Td>
-                  <Text size="sm" ff="monospace">
-                    {box.serialNumbersText || '—'}
-                  </Text>
-                </Table.Td>
-                <Table.Td>{box.performedBy || '—'}</Table.Td>
-                <Table.Td>
-                  <Text size="xs" c="dimmed">
-                    {box.createdAt ? formatDateTime(box.createdAt) : '—'}
-                  </Text>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-    </Stack>
   );
 }
 
