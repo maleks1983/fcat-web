@@ -81,7 +81,7 @@ export default function WorkLogPage() {
         data={[
           { value: "actual", label: "Фактично" },
           { value: "normative", label: "Норматив" },
-          { value: "production", label: "Продакшн" },
+          { value: "production", label: "Основне виробництво" },
         ]}
         style={{ alignSelf: "flex-start" }}
       />
@@ -474,7 +474,7 @@ function NormativeTab({
       )}
 
       <Report
-        title={`${production ? "Продакшн за день" : "За день"}: ${dayjs(day).format("DD.MM.YYYY")}`}
+        title={`${production ? "Основне виробництво за день" : "За день"}: ${dayjs(day).format("DD.MM.YYYY")}`}
         rows={daily.data}
         loading={daily.isLoading}
         worker={worker}
@@ -482,7 +482,7 @@ function NormativeTab({
         onWorker={onWorker}
       />
       <Report
-        title={`${production ? "Продакшн за місяць" : "За місяць"}: ${capitalize(monthStart.format("MMMM YYYY"))}`}
+        title={`${production ? "Основне виробництво за місяць" : "За місяць"}: ${capitalize(monthStart.format("MMMM YYYY"))}`}
         rows={monthly.data}
         loading={monthly.isLoading}
         worker={worker}

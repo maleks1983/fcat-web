@@ -229,7 +229,7 @@ export interface DatePlan {
   completedAt: string | null;
 }
 
-/** What the admin starts in «Продакшн → Завдання»; it is split into parts (day tasks). */
+/** What the admin starts in «Основне виробництво → Завдання»; it is split into parts (day tasks). */
 export interface ProductionTask {
   id: number;
   startDate: string;

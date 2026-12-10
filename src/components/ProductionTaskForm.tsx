@@ -139,7 +139,7 @@ export function ProductionTaskForm({
     <Modal
       opened
       onClose={onClose}
-      title={rework ? 'Нове завдання переробки' : 'Нове завдання продакшну'}
+      title={rework ? 'Нове завдання переробки' : 'Нове завдання основного виробництва'}
       size={product ? 1100 : 'lg'}
     >
       <Grid gutter="lg">

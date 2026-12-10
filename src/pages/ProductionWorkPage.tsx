@@ -13,7 +13,7 @@ import { formatDate, formatNumber, today } from '../lib/format';
 type Period = 'today' | 'week' | 'month' | 'custom';
 type Kind = 'PRODUCTION' | 'REWORK' | 'all';
 
-const KIND_LABELS: Record<string, string> = { PRODUCTION: 'Продакшн', REWORK: 'Переробка', TEST: 'Тест' };
+const KIND_LABELS: Record<string, string> = { PRODUCTION: 'Основне виробництво', REWORK: 'Переробка', TEST: 'Тест' };
 
 function periodRange(period: Period, custom: [string | null, string | null]): [string, string] | null {
   const day = today();
@@ -32,14 +32,14 @@ function totals(rows: FlashingWork[], key: (row: FlashingWork) => string) {
 
 /**
  * Boards flashed, from the flashers' records: per worker, per day and per firmware, over a chosen
- * period. Production work by the norms is in «Журнал роботи → Продакшн».
+ * period. Production work by the norms is in «Журнал роботи → Основне виробництво».
  */
 export default function ProductionWorkPage() {
   return (
     <Stack gap="lg">
       <PageHeader
         title="Прошиті плати"
-        description="Скільки плат прошито за записами прошивальників. Роботу продакшну за нормативом дивіться в «Журнал роботи → Продакшн»."
+        description="Скільки плат прошито за записами прошивальників. Роботу основного виробництва за нормативом дивіться в «Журнал роботи → Основне виробництво»."
       />
       <FlashingTab />
     </Stack>
@@ -103,7 +103,7 @@ function FlashingTab() {
           value={kind}
           onChange={(value) => setKind(value as Kind)}
           data={[
-            { value: 'PRODUCTION', label: 'Продакшн' },
+            { value: 'PRODUCTION', label: 'Основне виробництво' },
             { value: 'REWORK', label: 'Переробка' },
             { value: 'all', label: 'Усе' },
           ]}

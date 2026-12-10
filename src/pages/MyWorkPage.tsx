@@ -30,6 +30,7 @@ import { TaskCard } from '../components/TaskCard';
 import { TaskList } from '../components/TaskList';
 import { formatDuration, formatNumber, today } from '../lib/format';
 import { workLabel } from '../lib/labels';
+import { WORK_KINDS, type WorkKind } from '../lib/workKind';
 import { EmptyState, Section } from '../components/Section';
 
 export default function MyWorkPage() {
@@ -144,11 +145,11 @@ export default function MyWorkPage() {
             radius="xl"
           />
         )}
-        {(completion.data?.length ?? 0) > 0 && (
-          <CompletionTable title="Переробка" rows={completion.data!} />
-        )}
         {(production.data?.length ?? 0) > 0 && (
-          <CompletionTable title="Продакшн" rows={production.data!} />
+          <CompletionTable kind="production" rows={production.data!} />
+        )}
+        {(completion.data?.length ?? 0) > 0 && (
+          <CompletionTable kind="rework" rows={completion.data!} />
         )}
       </Stack>
 
@@ -200,14 +201,18 @@ export default function MyWorkPage() {
 }
 
 /** One kind of work of the month: each operation with its quantity and normative time. */
-function CompletionTable({ title, rows }: { title: string; rows: OperationCompletion[] }) {
+function CompletionTable({ kind, rows }: { kind: WorkKind; rows: OperationCompletion[] }) {
   const total = rows.reduce((sum, row) => sum + Number(row.normativeSeconds), 0);
+  const look = WORK_KINDS[kind];
   return (
-    <Card withBorder padding={0}>
-      <Group justify="space-between" px="md" py="xs" bg="var(--mantine-primary-color-light)">
-        <Text fw={600} size="sm">
-          {title}
-        </Text>
+    <Card withBorder padding={0} style={{ borderLeft: `5px solid var(--mantine-color-${look.color}-filled)` }}>
+      <Group justify="space-between" px="md" py="xs" bg={`var(--mantine-color-${look.color}-light)`}>
+        <Group gap={8} c={`var(--mantine-color-${look.color}-light-color)`}>
+          {look.icon(18)}
+          <Text fw={700} size="sm">
+            {look.label}
+          </Text>
+        </Group>
         <Text fw={600} size="sm">
           {formatDuration(total)}
         </Text>

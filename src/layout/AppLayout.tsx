@@ -12,6 +12,7 @@ import {
   ScrollArea,
   Stack,
   Text,
+  ThemeIcon,
   Tooltip,
   UnstyledButton,
   useComputedColorScheme,
@@ -211,18 +212,32 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   />
                 );
                 if (!isGroup(entry)) return link(entry);
-                // A section (Продакшн, Кастомізація): its pages under it, unfolded.
+                // A section (Основне виробництво, Кастомізація): its pages under it, unfolded, in its accent colour.
                 return (
                   <NavLink
                     key={entry.label}
                     label={entry.label}
-                    leftSection={entry.icon}
+                    leftSection={
+                      entry.color ? (
+                        <ThemeIcon variant="light" color={entry.color} size={26} radius="md">
+                          {entry.icon}
+                        </ThemeIcon>
+                      ) : (
+                        entry.icon
+                      )
+                    }
+                    c={entry.color ? `var(--mantine-color-${entry.color}-light-color)` : undefined}
                     defaultOpened
                     childrenOffset={14}
                     className={classes.navLink}
                     fw={700}
                   >
-                    <Stack gap={2} mt={2}>
+                    <Stack
+                      gap={2}
+                      mt={2}
+                      pl={4}
+                      style={entry.color ? { borderLeft: `2px solid var(--mantine-color-${entry.color}-light-hover)` } : undefined}
+                    >
                       {entry.items.map(link)}
                     </Stack>
                   </NavLink>

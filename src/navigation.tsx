@@ -35,6 +35,8 @@ export interface NavItem {
 export interface NavGroup {
   label: string;
   icon: ReactNode;
+  /** The section's accent (main production, rework), so the two read apart in the menu. */
+  color?: string;
   items: NavItem[];
 }
 
@@ -54,8 +56,9 @@ export const NAV: NavEntry[] = [
   },
   {
     // New boards: the production plan, flashing them and what we make.
-    label: 'Продакшн',
+    label: 'Основне виробництво',
     icon: <IconBuildingFactory2 size={20} />,
+    color: 'indigo',
     items: [
       {
         path: '/production/plans',
@@ -91,6 +94,7 @@ export const NAV: NavEntry[] = [
     // Clients' boards: their orders and the rework of what they sent.
     label: 'Кастомізація',
     icon: <IconTools size={20} />,
+    color: 'orange',
     items: [
       {
         path: '/orders',
