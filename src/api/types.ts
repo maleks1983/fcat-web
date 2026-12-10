@@ -675,3 +675,100 @@ export interface FlashingWork {
   registrationType: string;
   boards: number;
 }
+
+/* ───────────── warehouse (/api/warehouse) ───────────── */
+
+/** PRODUCT: a product of the catalog (made automatically); COMPONENT: added by the warehouse. */
+export type StockItemKind = 'PRODUCT' | 'COMPONENT';
+export type StockDocumentType = 'RECEIPT' | 'SHIPMENT' | 'INVENTORY';
+export type StockDocumentStatus = 'DRAFT' | 'POSTED';
+
+export interface StockItem {
+  id: number;
+  kind: StockItemKind;
+  productId: number | null;
+  name: string;
+  article: string | null;
+  unit: string;
+  minQuantity: number | null;
+  archived: boolean;
+  comment: string | null;
+}
+
+/** Fields to change; a product's name comes from the catalog. */
+export interface StockItemSave {
+  name?: string | null;
+  article?: string | null;
+  unit?: string | null;
+  minQuantity?: number | null;
+  archived?: boolean | null;
+  comment?: string | null;
+}
+
+export interface StockBalance {
+  itemId: number;
+  kind: StockItemKind;
+  productId: number | null;
+  name: string;
+  article: string | null;
+  unit: string;
+  minQuantity: number | null;
+  archived: boolean;
+  quantity: number;
+}
+
+export interface StockDocumentLine {
+  itemId: number;
+  itemName: string;
+  itemKind: StockItemKind;
+  unit: string;
+  /** Stock count: the counted quantity. */
+  quantity: number;
+  /** Stock count, once posted: what the books said. */
+  bookQuantity: number | null;
+  difference: number | null;
+}
+
+export interface StockDocument {
+  id: number;
+  type: StockDocumentType;
+  number: string;
+  status: StockDocumentStatus;
+  docDate: string;
+  counterparty: string | null;
+  comment: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  postedBy: string | null;
+  postedAt: string | null;
+  lineCount: number;
+  /** Only when one document is read. */
+  lines: StockDocumentLine[] | null;
+}
+
+export interface StockDocumentSave {
+  type: StockDocumentType;
+  docDate: string | null;
+  counterparty: string | null;
+  comment: string | null;
+  lines: { itemId: number; quantity: number }[];
+}
+
+export interface StockMovementRow {
+  date: string;
+  documentId: number;
+  number: string;
+  type: StockDocumentType;
+  counterparty: string | null;
+  quantity: number;
+  balance: number;
+}
+
+export interface StockItemCard {
+  item: StockItem;
+  from: string;
+  to: string;
+  opening: number;
+  closing: number;
+  rows: StockMovementRow[];
+}

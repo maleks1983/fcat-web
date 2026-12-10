@@ -42,11 +42,18 @@ import type {
   WorkShift,
   WorkMonth,
   WorkShiftSave,
+  StockBalance,
+  StockDocument,
+  StockDocumentSave,
+  StockDocumentType,
+  StockItem,
+  StockItemCard,
+  StockItemSave,
 } from './types';
 
 /**
  * Query keys. The first element is what the live stream invalidates: the server sends a topic
- * (plans, orders, boxes, shifts) and every query under the matching keys reloads.
+ * (plans, orders, boxes, shifts, warehouse) and every query under the matching keys reloads.
  */
 export const keys = {
   users: ['users'] as const,
@@ -61,6 +68,8 @@ export const keys = {
   shifts: (scope: string, ...rest: unknown[]) => ['shifts', scope, ...rest] as const,
   journal: (scope: string, ...rest: unknown[]) => ['journal', scope, ...rest] as const,
   boxes: (scope: string, ...rest: unknown[]) => ['boxes', scope, ...rest] as const,
+  warehouseAll: ['warehouse'] as const,
+  warehouse: (scope: string, ...rest: unknown[]) => ['warehouse', scope, ...rest] as const,
 };
 
 /** Live topic → query key prefixes to reload. */
@@ -69,6 +78,7 @@ export const LIVE_TOPIC_KEYS: Record<string, string[]> = {
   orders: ['orders', 'plans'],
   boxes: ['boxes', 'orders'],
   shifts: ['shifts'],
+  warehouse: ['warehouse'],
 };
 
 export const authApi = {
@@ -322,4 +332,22 @@ export const adminApi = {
   /** Adds a work journal row by hand (it replaces the automatic one of that day). */
   addJournal: (row: { date: string; userId: string; operationId: number; quantity: number; note: string }) =>
     api.post<{ id: number }>('/api/admin/work-journal', row),
+};
+
+export const warehouseApi = {
+  items: () => api.get<StockItem[]>('/api/warehouse/items'),
+  createItem: (dto: StockItemSave) => api.post<StockItem>('/api/warehouse/items', dto),
+  updateItem: (id: number, dto: StockItemSave) => api.put<StockItem>(`/api/warehouse/items/${id}`, dto),
+  removeItem: (id: number) => api.delete(`/api/warehouse/items/${id}`),
+  card: (id: number, from: string | null, to: string | null) =>
+    api.get<StockItemCard>(`/api/warehouse/items/${id}/movements`, { from, to }),
+  balances: (date: string | null) => api.get<StockBalance[]>('/api/warehouse/balances', { date }),
+  documents: (type: StockDocumentType | null, from: string | null, to: string | null) =>
+    api.get<StockDocument[]>('/api/warehouse/documents', { type, from, to }),
+  document: (id: number) => api.get<StockDocument>(`/api/warehouse/documents/${id}`),
+  create: (dto: StockDocumentSave) => api.post<StockDocument>('/api/warehouse/documents', dto),
+  update: (id: number, dto: StockDocumentSave) => api.put<StockDocument>(`/api/warehouse/documents/${id}`, dto),
+  remove: (id: number) => api.delete(`/api/warehouse/documents/${id}`),
+  post: (id: number) => api.post<StockDocument>(`/api/warehouse/documents/${id}/post`),
+  unpost: (id: number) => api.post<StockDocument>(`/api/warehouse/documents/${id}/unpost`),
 };
