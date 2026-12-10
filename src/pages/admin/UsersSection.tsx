@@ -48,6 +48,7 @@ const ROLE_COLORS: Record<UserRole, string> = {
   TESTER: 'yellow',
   WAREHOUSE_KEEPER: 'orange',
   CASE_PRINTER: 'grape',
+  MANAGER: 'indigo',
 };
 
 function toSave(user: User): UserSave {

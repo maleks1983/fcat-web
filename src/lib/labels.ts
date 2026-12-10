@@ -8,6 +8,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   TESTER: 'Тестувальник',
   WAREHOUSE_KEEPER: 'Комірник',
   CASE_PRINTER: 'Оператор друку на корпусах',
+  MANAGER: 'Керівник',
 };
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
