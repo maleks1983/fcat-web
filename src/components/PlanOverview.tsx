@@ -221,6 +221,11 @@ export function PlanOverview({
                         )}
                       </Group>
                       <Group gap={6}>
+                        {!group.rework && group.boxed > group.total && (
+                          <Badge variant="filled" color="red" tt="none" title="Прошивальники запакували більше плат, ніж у завданні">
+                            прошито більше на {group.boxed - group.total} шт
+                          </Badge>
+                        )}
                         {group.waitingCount > 0 && (
                           <Badge variant="light" color="gray" tt="none">очікує {group.waitingCount}</Badge>
                         )}
