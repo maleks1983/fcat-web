@@ -138,6 +138,8 @@ export const boardTypesApi = {
 export const productionTasksApi = {
   list: (ids: number[]) => api.get<ProductionTask[]>('/api/production-tasks', { ids }),
   create: (dto: ProductionTaskSave) => api.post<ProductionTask>('/api/production-tasks', dto),
+  /** Start date, client, comment (copied to every unfinished box), a larger quantity. */
+  update: (id: number, dto: ProductionTaskSave) => api.put<ProductionTask>(`/api/production-tasks/${id}`, dto),
   remove: (id: number) => api.delete(`/api/production-tasks/${id}`),
 };
 

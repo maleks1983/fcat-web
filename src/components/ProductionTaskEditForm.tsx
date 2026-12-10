@@ -1,0 +1,117 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, Textarea } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
+import dayjs from 'dayjs';
+import { adminApi, keys, productionTasksApi } from '../api/endpoints';
+import type { ProductionTask } from '../api/types';
+import { toIsoDate } from '../lib/format';
+import { useAction } from '../lib/mutations';
+
+/**
+ * Edits a started production task. The comment is copied to every unfinished box, so workers
+ * see it on each one; the quantity can only grow (new boxes); product and operations stay.
+ */
+export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask; onClose: () => void }) {
+  const rework = task.orderRequestId != null;
+  const clients = useQuery({ queryKey: ['clients', 'admin'], queryFn: adminApi.clients, staleTime: 60_000, enabled: !rework });
+  const [startDate, setStartDate] = useState<Date | null>(dayjs(task.startDate).toDate());
+  const [clientId, setClientId] = useState<string | null>(task.clientId != null ? String(task.clientId) : null);
+  const [quantity, setQuantity] = useState<number | ''>(task.quantity);
+  const [comment, setComment] = useState(task.comment ?? '');
+
+  const clientOptions = useMemo(
+    () =>
+      (clients.data ?? []).map((c) => ({
+        value: String(c.id),
+        label: [c.lastName, c.firstName].filter(Boolean).join(' ') + (c.phone ? ` · ${c.phone}` : ''),
+      })),
+    [clients.data],
+  );
+  const save = useAction(
+    () =>
+      productionTasksApi.update(task.id, {
+        startDate: toIsoDate(startDate)!,
+        productId: task.productId,
+        orderRequestId: task.orderRequestId ?? null,
+        clientId: clientId ? Number(clientId) : null,
+        quantity: Number(quantity) || task.quantity,
+        partSize: task.partSize,
+        operationIds: task.operations.map((op) => op.id),
+        comment: comment.trim() || null,
+      }),
+    { invalidate: [['plans'], ['production-tasks'], keys.orders], success: 'Завдання збережено' },
+  );
+  const tooFew = Number(quantity) < task.quantity;
+
+  return (
+    <Modal
+      opened
+      onClose={onClose}
+      title={rework ? `Посилка №${task.trackingNumberIn ?? task.orderRequestId}` : `Завдання №${task.id}`}
+      size="lg"
+      radius="lg"
+    >
+      <Stack>
+        <Text size="sm" c="dimmed">
+          {task.productName} · {task.operations.map((op) => op.name).join(' → ')}
+        </Text>
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <DateInput
+            label="Дата початку"
+            valueFormat="DD.MM.YYYY"
+            value={startDate}
+            onChange={(value) => setStartDate(value ? dayjs(value).toDate() : null)}
+            description="Не взяті коробки переїдуть на нову дату"
+          />
+          <NumberInput
+            label="Кількість"
+            min={task.quantity}
+            allowDecimal={false}
+            disabled={rework}
+            value={quantity}
+            onChange={(value) => setQuantity(typeof value === 'number' ? value : '')}
+            description={rework ? 'Як у посилці' : 'Можна лише збільшити: додадуться нові коробки'}
+            error={tooFew ? `Не менше ${task.quantity}` : undefined}
+          />
+        </SimpleGrid>
+        {!rework && (
+          <Select
+            label="Замовник"
+            searchable
+            clearable
+            data={clientOptions}
+            value={clientId}
+            onChange={setClientId}
+            nothingFoundMessage="Клієнта не знайдено"
+          />
+        )}
+        <Textarea
+          label="Коментар"
+          description="Показується в усіх незавершених коробках цього завдання"
+          autosize
+          minRows={2}
+          value={comment}
+          onChange={(event) => setComment(event.currentTarget.value)}
+        />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Скасувати
+          </Button>
+          <Button
+            disabled={!startDate || tooFew}
+            loading={save.pending}
+            onClick={() =>
+              save
+                .run(undefined)
+                .then(onClose)
+                .catch(() => undefined)
+            }
+          >
+            Зберегти
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}

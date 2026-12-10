@@ -81,6 +81,7 @@ export function PlanOverview({
   onEdit,
   onDelete,
   onDeleteTask,
+  onEditTask,
   limit,
   moreLink,
 }: {
@@ -96,6 +97,8 @@ export function PlanOverview({
   tasks?: ProductionTask[];
   /** Deletes a whole production task with its parts. */
   onDeleteTask?: (task: ProductionTask) => void;
+  /** Edits a whole production task: date, client, comment for all its boxes, quantity. */
+  onEditTask?: (task: ProductionTask) => void;
   onEdit?: (plan: DatePlan) => void;
   onDelete?: (plan: DatePlan) => void;
 }) {
@@ -259,7 +262,7 @@ export function PlanOverview({
                   </Stack>
                 </Accordion.Control>
                 <Accordion.Panel>
-                  {group.task && <TaskHeader task={group.task} onDelete={onDeleteTask} />}
+                  {group.task && <TaskHeader task={group.task} onDelete={onDeleteTask} onEdit={onEditTask} />}
                   <Table.ScrollContainer minWidth={0}>
                     <Table verticalSpacing={6} highlightOnHover className="fit-table" data-scroll>
                       <Table.Tbody>
@@ -343,7 +346,15 @@ export function PlanOverview({
 }
 
 /** What the admin set when starting the production task: customer, operations, parts. */
-function TaskHeader({ task, onDelete }: { task: ProductionTask; onDelete?: (task: ProductionTask) => void }) {
+function TaskHeader({
+  task,
+  onDelete,
+  onEdit,
+}: {
+  task: ProductionTask;
+  onDelete?: (task: ProductionTask) => void;
+  onEdit?: (task: ProductionTask) => void;
+}) {
   return (
     <Group justify="space-between" align="flex-start" mb="xs" wrap="wrap" gap="xs">
       <Stack gap={2}>
@@ -370,16 +381,26 @@ function TaskHeader({ task, onDelete }: { task: ProductionTask; onDelete?: (task
           </Text>
         )}
         {task.comment && (
-          <Text size="sm" c="dimmed">
+          <Text size="sm">
+            <Text span c="dimmed">
+              Коментар:
+            </Text>{' '}
             {task.comment}
           </Text>
         )}
       </Stack>
-      {onDelete && (
-        <Button variant="subtle" color="red" size="xs" onClick={() => onDelete(task)}>
-          Видалити завдання
-        </Button>
-      )}
+      <Group gap={4}>
+        {onEdit && (
+          <Button variant="light" size="xs" onClick={() => onEdit(task)}>
+            Редагувати завдання
+          </Button>
+        )}
+        {onDelete && (
+          <Button variant="subtle" color="red" size="xs" onClick={() => onDelete(task)}>
+            Видалити завдання
+          </Button>
+        )}
+      </Group>
     </Group>
   );
 }
