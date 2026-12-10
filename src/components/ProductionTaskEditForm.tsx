@@ -66,7 +66,6 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
   // A task by quantity may also shrink: it is done once the reports reach the new quantity.
   const byQuantity = Boolean(task.byQuantity);
   const tooFew = !byQuantity && Number(quantity) < task.quantity;
-  const oneOperation = !byQuantity || chosen.length === 1;
   const lostLocked = locked.some((id) => !chosen.some((op) => op.id === id));
 
   return (
@@ -122,8 +121,9 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
             Операції
           </Text>
           {byQuantity ? (
-            <Text size="xs" c={oneOperation ? 'dimmed' : 'red'}>
-              Завдання на кількість має одну операцію. Змінити її можна, доки ніхто не розпочав.
+            <Text size="xs" c="dimmed">
+              Операції рахуються окремо. Нова операція відкриється на всю кількість; прибрати можна ту, яку ще ніхто не
+              розпочинав (із замком лишаються).
             </Text>
           ) : (
           <Text size="xs" c="dimmed">
@@ -154,7 +154,7 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
             Скасувати
           </Button>
           <Button
-            disabled={!startDate || tooFew || chosen.length === 0 || !oneOperation || lostLocked}
+            disabled={!startDate || tooFew || chosen.length === 0 || lostLocked}
             loading={save.pending}
             onClick={() =>
               save

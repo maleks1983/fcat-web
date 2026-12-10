@@ -15,8 +15,8 @@ interface TaskGroup {
   firstOperation: string | null;
   /** Boxes reserved by me, or at later operations: taken one by one. */
   boxes: DatePlan[];
-  /** Task by quantity: what is left; everyone starts it, nobody takes it away from the others. */
-  quantity: DatePlan | null;
+  /** Task by quantity: what is left at each operation; the worker picks one and starts it. */
+  quantity: DatePlan[];
 }
 
 /**
@@ -34,11 +34,11 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
       }
       let group = byTask.get(plan.productionTaskId);
       if (!group) {
-        group = { taskId: plan.productionTaskId, productName: plan.productName, free: [], freeQty: 0, firstOperation: null, boxes: [], quantity: null };
+        group = { taskId: plan.productionTaskId, productName: plan.productName, free: [], freeQty: 0, firstOperation: null, boxes: [], quantity: [] };
         byTask.set(plan.productionTaskId, group);
       }
       if (plan.byQuantity) {
-        group.quantity = plan;
+        group.quantity.push(plan);
       } else if (plan.firstStep && !plan.reservedByUserId) {
         group.free.push(plan);
         group.freeQty += plan.quantity ?? 0;
@@ -64,7 +64,9 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
               </Text>
             )}
           </Group>
-          {group.quantity && <QuantityTaskRow plan={group.quantity} />}
+          {group.quantity.map((plan) => (
+            <QuantityTaskRow key={plan.id} plan={plan} />
+          ))}
           {group.free.length > 0 && (
             <Paper withBorder radius="lg" px="md" py="sm">
               <Group justify="space-between" wrap="wrap" gap="sm">
@@ -130,7 +132,7 @@ function QuantityTaskRow({ plan }: { plan: DatePlan }) {
             </Text>
           )}
           <Text size="xs" c="dimmed">
-            Завдання роблять кілька людей одночасно: розпочніть і вказуйте, скільки зробили.
+            Операцію роблять кілька людей одночасно: розпочніть і вказуйте, скільки зробили.
           </Text>
         </Stack>
         <Button

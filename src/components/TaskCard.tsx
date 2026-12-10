@@ -123,7 +123,7 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
         {byQuantity && mode !== 'done' && (
           <Stack gap={4} my={4}>
             <Text size="sm">
-              Завдання: зроблено {taskDone} з {taskTotal} шт
+              {plan.operationName ?? 'Операція'}: зроблено {taskDone} з {taskTotal} шт
             </Text>
             <Progress value={taskTotal > 0 ? Math.min(100, (taskDone / taskTotal) * 100) : 0} size="sm" radius="xl" />
           </Stack>

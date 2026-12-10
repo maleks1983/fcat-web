@@ -259,8 +259,10 @@ export interface ProductionTask {
   createdAt: string;
   /** A task by quantity: one operation, no boxes; workers report what they made. */
   byQuantity?: boolean;
-  /** Task by quantity: the sum of the workers' reports. */
+  /** Task by quantity: made through every operation (the slowest operation's reports). */
   doneQuantity?: number | null;
+  /** Task by quantity: what the workers reported at each operation (they count apart). */
+  operationsDone?: { operationId: number; done: number }[] | null;
 }
 
 export interface ProductionTaskSave {

@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Accordion, ActionIcon, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { IconChevronDown, IconChevronRight, IconPencil } from '@tabler/icons-react';
 import type { BoxReport, DatePlan, ProductionTask } from '../api/types';
-import { keys, ordersApi } from '../api/endpoints';
+import { keys, ordersApi, productionTasksApi } from '../api/endpoints';
+import { useAction } from '../lib/mutations';
 import { groupKey } from '../lib/planGroups';
 import { RowActions, WorkBadge } from './common';
 import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
@@ -148,10 +149,17 @@ export function PlanOverview({
         const quantityDone = task?.byQuantity
           ? (task.doneQuantity ?? all.filter((p) => p.completed).reduce((sum, p) => sum + qty(p), 0))
           : 0;
+        // Each operation of a task by quantity counts apart: its own reports against the quantity.
+        const opSteps = task?.byQuantity
+          ? task.operations.map((op) => ({
+              name: op.name,
+              percent: Math.round(pct(task.operationsDone?.find((d) => d.operationId === op.id)?.done ?? 0, total)),
+            }))
+          : [];
         const progress = task?.byQuantity
           ? {
-              percent: Math.round(pct(quantityDone, total)),
-              steps: task.operations.map((op) => ({ name: op.name, percent: Math.round(pct(quantityDone, total)) })),
+              percent: opSteps.length ? Math.round(opSteps.reduce((sum, step) => sum + step.percent, 0) / opSteps.length) : 0,
+              steps: opSteps,
             }
           : chainProgress(all, task, total);
         return {
@@ -240,8 +248,7 @@ export function PlanOverview({
                           <Text fw={700}>· {group.total} шт</Text>
                           {group.task?.byQuantity ? (
                             <Text size="sm" c="dimmed">
-                              на кількість · зроблено {group.done} · залишилось {Math.max(0, group.total - group.done)} ·
-                              працюють {group.workers}
+                              на кількість · пройшли всі операції {group.done} · працюють {group.workers}
                             </Text>
                           ) : !group.rework ? (
                             <Text size="sm" c="dimmed">
@@ -315,8 +322,7 @@ export function PlanOverview({
                       task={group.task}
                       onDelete={onDeleteTask}
                       onEdit={onEditTask}
-                      open={group.task.byQuantity ? group.all.find((p) => !p.started && !p.completed) : undefined}
-                      onClose={onDelete}
+                      canClose={Boolean(onDeleteTask && group.task.byQuantity && group.all.some((p) => !p.started && !p.completed))}
                     />
                   )}
                   {group.task && !group.task.byQuantity ? (
@@ -613,16 +619,18 @@ function TaskHeader({
   task,
   onDelete,
   onEdit,
-  open,
-  onClose,
+  canClose,
 }: {
   task: ProductionTask;
   onDelete?: (task: ProductionTask) => void;
   onEdit?: (task: ProductionTask) => void;
-  /** Task by quantity: the row of what is left; removing it closes the task. */
-  open?: DatePlan;
-  onClose?: (plan: DatePlan) => void;
+  /** Task by quantity with work left: the admin may close it early. */
+  canClose?: boolean;
 }) {
+  const close = useAction((id: number) => productionTasksApi.close(id), {
+    invalidate: [['plans'], ['production-tasks']],
+    success: 'Завдання закрито',
+  });
   return (
     <Group justify="space-between" align="flex-start" mb="xs" wrap="wrap" gap="xs">
       <Stack gap={2}>
@@ -637,7 +645,11 @@ function TaskHeader({
           {task.clientName ?? '—'} ·{' '}
           {task.byQuantity ? (
             <Text span c="dimmed">
-              На кількість: зроблено {task.doneQuantity ?? 0} з {task.quantity} шт
+              На кількість:{' '}
+              {task.operations
+                .map((op) => `${op.name} ${task.operationsDone?.find((d) => d.operationId === op.id)?.done ?? 0}`)
+                .join(' · ')}{' '}
+              з {task.quantity} шт
             </Text>
           ) : (
             <>
@@ -658,7 +670,7 @@ function TaskHeader({
                 const steps = (task.steps ?? []).filter((step) => step.parentId === op.id);
                 return steps.length ? `${op.name} (${steps.map((step) => step.name).join(', ')})` : op.name;
               })
-              .join(' → ')}
+              .join(task.byQuantity ? ', ' : ' → ')}
           </Text>
         )}
         {task.comment && (
@@ -676,9 +688,15 @@ function TaskHeader({
             Редагувати завдання
           </Button>
         )}
-        {open && onClose && (
+        {canClose && (
           <Tooltip label="Нові працівники не зможуть розпочати; ті, хто працює, вкажуть зроблене">
-            <Button variant="light" color="gray" size="xs" onClick={() => onClose(open)}>
+            <Button
+              variant="light"
+              color="gray"
+              size="xs"
+              loading={close.pending}
+              onClick={() => close.run(task.id).catch(() => undefined)}
+            >
               Закрити завдання
             </Button>
           </Tooltip>

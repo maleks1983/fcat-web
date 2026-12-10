@@ -117,7 +117,7 @@ export function ProductionTaskForm({
     else if (rework && !productId) found.orderId = 'У посилки не вказано продукт';
     else if (!productId) found.productId = 'Оберіть продукт';
     if (rework && chosen.length === 0) found.operations = 'Оберіть хоча б одну операцію';
-    if (byQuantity && chosen.length !== 1) found.operations = 'Для завдання на кількість оберіть одну операцію';
+    if (byQuantity && chosen.length === 0) found.operations = 'Оберіть хоча б одну операцію';
     if (!(Number(quantity) > 0)) found.quantity = 'Кількість має бути більше 0';
     if (partSize !== '' && !(Number(partSize) > 0)) found.partSize = 'Має бути більше 0';
     setErrors(found);
@@ -163,7 +163,7 @@ export function ProductionTaskForm({
                 />
                 <Text size="xs" c="dimmed">
                   {byQuantity
-                    ? 'Одна операція без коробок: кілька працівників розпочинають завдання одночасно й вказують, скільки зробили. Завдання відкрите, доки не зроблять усю кількість.'
+                    ? 'Без коробок, серійників і прошивки: кожна операція рахується окремо по кількості. Працівник сам обирає операцію, розпочинає її й вказує, скільки зробив; працювати можуть кілька людей одночасно.'
                     : 'Кількість ділиться на коробки, кожна проходить обрані операції по черзі.'}
                 </Text>
               </Stack>
@@ -242,7 +242,7 @@ export function ProductionTaskForm({
                 </Text>
                 <Text size="xs" c="dimmed">
                   {byQuantity
-                    ? 'Оберіть одну операцію, яку роблять на всю кількість (наприклад, пайку).'
+                    ? 'Оберіть операції (наприклад, нарізка проводів, зачистка, лудіння): кожну зроблять на всю кількість, у будь-якому порядку.'
                     : 'Натискайте операції в тому порядку, в якому їх виконують. Порядок можна змінити перетягуванням.'}
                 </Text>
                 {product.operations.length === 0 && (
