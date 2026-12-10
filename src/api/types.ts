@@ -99,8 +99,11 @@ export interface Operation {
   active: boolean | null;
   /** Worker role that does the operation in production tasks. */
   workerRole?: 'OPERATOR' | 'FLASHER' | 'TESTER' | null;
+  /** Group this operation is a step of (e.g. «Збирання»): one worker does the chosen steps at once. */
+  parentId?: number | null;
 }
 
+/** parentId: 0 makes the operation standalone (null on the server keeps the current group). */
 export type OperationSave = Omit<Operation, 'id'>;
 
 export interface Product {
@@ -219,6 +222,8 @@ export interface DatePlan {
   reservedBy?: string | null;
   /** In the worker's queue: the box is at its task's first operation, reserved by quantity. */
   firstStep?: boolean | null;
+  /** Checklist of an unfinished box at a group operation (e.g. «Збирання»): the task's chosen steps. */
+  steps?: { id: number; name: string }[] | null;
   completed: boolean | null;
   completedAt: string | null;
 }
@@ -238,6 +243,8 @@ export interface ProductionTask {
   partSize: number | null;
   comment: string | null;
   operations: { id: number; name: string; workerRole?: string | null }[];
+  /** Chosen steps of the group operations; parentId names the group. */
+  steps?: { id: number; name: string; parentId: number }[];
   createdAt: string;
 }
 
@@ -252,6 +259,8 @@ export interface ProductionTaskSave {
   partSize: number | null;
   /** In the order they are done. */
   operationIds: number[];
+  /** Steps of the chosen group operations (e.g. passport, instruction for «Збирання»). */
+  stepIds?: number[];
   comment: string | null;
 }
 

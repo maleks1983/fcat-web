@@ -377,7 +377,12 @@ function TaskHeader({
             <Text span c="dimmed">
               Операції:
             </Text>{' '}
-            {task.operations.map((op) => op.name).join(' → ')}
+            {task.operations
+              .map((op) => {
+                const steps = (task.steps ?? []).filter((step) => step.parentId === op.id);
+                return steps.length ? `${op.name} (${steps.map((step) => step.name).join(', ')})` : op.name;
+              })
+              .join(' → ')}
           </Text>
         )}
         {task.comment && (

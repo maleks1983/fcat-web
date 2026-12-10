@@ -4,6 +4,7 @@ import {
   ActionIcon,
   Badge,
   Button,
+  Checkbox,
   Grid,
   Group,
   Modal,
@@ -69,10 +70,20 @@ export function ProductionTaskForm({
 
   const order = (orders.data ?? []).find((o) => String(o.id) === orderId);
   const product = (products.data ?? []).find((p) => String(p.id) === productId);
-  const available = (product?.operations ?? []).filter((op) => !chosen.some((c) => c.id === op.id));
+  // A step of a group (e.g. «Паспорт» in «Збирання») is chosen under its group, not on its own.
+  const stepsOf = (op: Operation) => (allOperations.data ?? []).filter((step) => step.parentId === op.id);
+  const [skippedSteps, setSkippedSteps] = useState<number[]>([]);
+  const available = (product?.operations ?? []).filter(
+    (op) => op.parentId == null && !chosen.some((c) => c.id === op.id),
+  );
   // Any other operation from «Довідники → Операції» can be added too.
   const extraOptions = (allOperations.data ?? [])
-    .filter((op) => !chosen.some((c) => c.id === op.id) && !(product?.operations ?? []).some((p) => p.id === op.id))
+    .filter(
+      (op) =>
+        op.parentId == null &&
+        !chosen.some((c) => c.id === op.id) &&
+        !(product?.operations ?? []).some((p) => p.id === op.id),
+    )
     .map((op) => ({ value: String(op.id), label: op.name }));
   const parts = splitQuantity(Number(quantity) || 0, partSize === '' ? null : Number(partSize));
 
@@ -142,6 +153,11 @@ export function ProductionTaskForm({
         quantity: Number(quantity),
         partSize: partSize === '' ? null : Number(partSize),
         operationIds: chosen.map((op) => op.id),
+        stepIds: chosen.flatMap((op) =>
+          stepsOf(op)
+            .filter((step) => !skippedSteps.includes(step.id))
+            .map((step) => step.id),
+        ),
         comment: comment.trim() || null,
       });
       onClose();
@@ -308,6 +324,24 @@ export function ProductionTaskForm({
                             <IconX size={14} />
                           </ActionIcon>
                         </Group>
+                        {stepsOf(op).length > 0 && (
+                          <Group gap="md" pl={52} pb={4} pt={2}>
+                            {stepsOf(op).map((step) => (
+                              <Checkbox
+                                key={step.id}
+                                size="xs"
+                                label={step.name}
+                                checked={!skippedSteps.includes(step.id)}
+                                onChange={(event) => {
+                                  const on = event.currentTarget.checked;
+                                  setSkippedSteps((list) =>
+                                    on ? list.filter((id) => id !== step.id) : [...list, step.id],
+                                  );
+                                }}
+                              />
+                            ))}
+                          </Group>
+                        )}
                       </Paper>
                     ))}
                   </Stack>
