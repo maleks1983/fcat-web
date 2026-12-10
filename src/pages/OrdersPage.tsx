@@ -28,16 +28,18 @@ import { IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { Link, useSearchParams } from 'react-router';
 import { keys, orderUpdateFrom, ordersApi, plansApi, productsApi } from '../api/endpoints';
-import type { ClientType, DatePlan, Order, OrderStatus, OrderUpdate } from '../api/types';
+import type { ClientType, DatePlan, Order, OrderStatus, OrderUpdate, Priority } from '../api/types';
 import { Comment } from '../components/Comment';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
 import { ORDER_STATUS_LABELS, WORK_COLORS, toOptions, workLabel } from '../lib/labels';
-import { formatAs, parseDate, toDateValue, toIsoDate } from '../lib/format';
+import { formatAs, isoDate, parseDate, toDateValue, toIsoDate } from '../lib/format';
 import { useAction, useDelete } from '../lib/mutations';
 import { OrderTiles, PeriodFilter, TrackLink } from './orders/OrderFilters';
-import { CLOSED, inGroup, inPeriod } from './orders/orderGroups';
+import { CLOSED, inGroup, inPeriod, orderDone } from './orders/orderGroups';
+import { PRIORITIES } from '../lib/priority';
+import { DeadlineFields, DueBadge, PriorityBadge } from '../components/Deadline';
 import type { DateField, Group4, Period } from './orders/orderGroups';
 
 const STATUS_OPTIONS = toOptions(ORDER_STATUS_LABELS);
@@ -162,6 +164,7 @@ export default function OrdersPage() {
       const details = await ordersApi.get(order.id);
       const dto: OrderUpdate = orderUpdateFrom(details);
       if (key === 'productId') dto.productId = idOrNull(value);
+      else if (key === 'dueDate') dto.dueDate = (value as string | null) ?? ''; // empty clears, null would keep
       else (dto as unknown as Record<string, unknown>)[key] = value;
       return ordersApi.update(order.id, dto);
     },
@@ -261,6 +264,33 @@ export default function OrdersPage() {
       label: 'Статус',
       editor: { type: 'select', options: STATUS_OPTIONS },
       render: (o) => <OrderStatusBadge status={o.status} active={o.activeOperationStatus} />,
+    },
+    {
+      key: 'dueDate',
+      label: 'Термін',
+      searchable: false,
+      editor: { type: 'date', clearable: true },
+      value: (o) => isoDate(o.dueDate),
+      // The priority shows here too: one narrow column says how urgent the parcel is.
+      render: (o) =>
+        o.dueDate || (o.priority && o.priority !== 'NORMAL' && !orderDone(o)) ? (
+          <Stack gap={4} align="flex-start">
+            {!orderDone(o) && <PriorityBadge priority={o.priority} size="xs" />}
+            {o.dueDate && (orderDone(o) ? <ShortDate value={o.dueDate} /> : <DueBadge dueDate={o.dueDate} size="xs" />)}
+          </Stack>
+        ) : (
+          dash
+        ),
+    },
+    {
+      key: 'priority',
+      label: 'Пріоритет',
+      hidden: true,
+      hideOnMobile: true,
+      searchable: false,
+      editor: { type: 'select', options: PRIORITIES.map((p) => ({ value: p.value, label: p.label })) },
+      value: (o) => o.priority ?? 'NORMAL',
+      render: (o) => (o.priority && o.priority !== 'NORMAL' ? <PriorityBadge priority={o.priority} /> : dash),
     },
     ...DATE_COLUMNS.map(
       ([key, label, shown]): Column<Order> => ({
@@ -566,6 +596,8 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
       clientType: 'PERSON' as string,
       contactName: '',
       contactPhone: '',
+      dueDate: null as Date | null,
+      priority: 'NORMAL' as Priority,
     },
     validate: {
       trackingNumberIn: (value) => (value ? null : 'Вкажіть номер ТТН'),
@@ -591,6 +623,8 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
               clientType: v.clientType as ClientType,
               contactName: v.contactName.trim() || null,
               contactPhone: v.contactPhone.replace(/[\s()-]/g, '') || null,
+              dueDate: toIsoDate(v.dueDate),
+              priority: v.priority,
             });
             onClose();
           } catch {
@@ -611,6 +645,13 @@ function OrderCreateForm({ products, onClose }: { products: Options; onClose: ()
             <Select label="Продукт" data={products} searchable clearable {...form.getInputProps('productId')} />
             <NumberInput label="Кількість" withAsterisk min={1} {...form.getInputProps('quantity')} />
           </SimpleGrid>
+          <DeadlineFields
+            dueDate={form.values.dueDate}
+            onDueDateChange={(value) => form.setFieldValue('dueDate', value)}
+            priority={form.values.priority}
+            onPriorityChange={(value) => form.setFieldValue('priority', value)}
+            dueDescription="Коли клієнт чекає посилку назад"
+          />
           <Textarea label="Коментар" autosize minRows={2} styles={COMMENT_STYLES} {...form.getInputProps('description')} />
           <ClientFields form={form as never} />
           <Group justify="flex-end" mt="sm">
@@ -709,6 +750,8 @@ function OrderEditFields({
       clientType: (initial.clientType ?? 'PERSON') as string,
       contactName: initial.contactName ?? '',
       contactPhone: initial.contactPhone ?? '',
+      dueDate: dateOrNull(initial.dueDate ?? null),
+      priority: (initial.priority ?? 'NORMAL') as Priority,
     },
   });
 
@@ -734,6 +777,8 @@ function OrderEditFields({
             clientType: v.clientType as ClientType,
             contactName: v.contactName.trim(),
             contactPhone: v.contactPhone.replace(/[\s()-]/g, ''),
+            dueDate: toIsoDate(v.dueDate) ?? '',
+            priority: v.priority,
           });
           onClose();
         } catch {
@@ -747,6 +792,14 @@ function OrderEditFields({
           <Select label="Продукт" data={products} searchable clearable {...form.getInputProps('productId')} />
           <NumberInput label="Кількість" min={1} {...form.getInputProps('quantity')} />
         </SimpleGrid>
+
+        <DeadlineFields
+          dueDate={form.values.dueDate}
+          onDueDateChange={(value) => form.setFieldValue('dueDate', value)}
+          priority={form.values.priority}
+          onPriorityChange={(value) => form.setFieldValue('priority', value)}
+          dueDescription="Коли клієнт чекає посилку назад"
+        />
 
         <Divider label="Дати" labelPosition="left" />
         <SimpleGrid cols={{ base: 2, sm: 4 }}>

@@ -4,8 +4,9 @@ import { Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, Tex
 import { DateInput } from '@mantine/dates';
 import dayjs from 'dayjs';
 import { adminApi, keys, operationsApi, productionTasksApi, productsApi } from '../api/endpoints';
-import type { ProductionTask } from '../api/types';
-import { toIsoDate } from '../lib/format';
+import type { Priority, ProductionTask } from '../api/types';
+import { toDateValue, toIsoDate } from '../lib/format';
+import { DeadlineFields } from './Deadline';
 import { chosenStepIds, type ChainOperation } from '../lib/operationChain';
 import { OperationChainEditor } from './OperationChainEditor';
 import { useAction } from '../lib/mutations';
@@ -22,6 +23,8 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
   const [clientId, setClientId] = useState<string | null>(task.clientId != null ? String(task.clientId) : null);
   const [quantity, setQuantity] = useState<number | ''>(task.quantity);
   const [comment, setComment] = useState(task.comment ?? '');
+  const [dueDate, setDueDate] = useState<Date | null>(toDateValue(task.dueDate));
+  const [priority, setPriority] = useState<Priority>(task.priority ?? 'NORMAL');
   const allOperations = useQuery({ queryKey: [...keys.operations, 'active'], queryFn: () => operationsApi.list(true) });
   const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
   const [chosen, setChosen] = useState<ChainOperation[]>(task.operations);
@@ -60,6 +63,8 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
         operationIds: chosen.map((op) => op.id),
         stepIds: chosenStepIds(chosen, allOperations.data ?? [], skippedSteps),
         comment: comment.trim() || null,
+        dueDate: toIsoDate(dueDate),
+        priority,
       }),
     { invalidate: [['plans'], ['production-tasks'], keys.orders], success: 'Завдання збережено' },
   );
@@ -141,6 +146,7 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
             locked={locked}
           />
         </Stack>
+        <DeadlineFields dueDate={dueDate} onDueDateChange={setDueDate} priority={priority} onPriorityChange={setPriority} />
         <Textarea
           label="Коментар"
           description={byQuantity ? 'Бачать усі, хто працює над завданням' : 'Показується в усіх незавершених коробках цього завдання'}

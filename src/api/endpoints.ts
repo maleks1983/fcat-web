@@ -242,6 +242,8 @@ export function orderUpdateFrom(details: OrderDetails): OrderUpdate {
     clientType: details.client?.clientType ?? null,
     contactName: details.contactName ?? '',
     contactPhone: details.contactPhone ?? '',
+    dueDate: details.dueDate ?? '',
+    priority: details.priority ?? 'NORMAL',
   };
 }
 

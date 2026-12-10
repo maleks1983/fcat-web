@@ -182,6 +182,9 @@ export type FirmwareSave = Omit<Firmware, 'id' | 'fileName' | 'dataChecksumSha25
   file?: File | null;
 };
 
+/** How urgent a task or a parcel is: urgent work goes first. */
+export type Priority = 'NORMAL' | 'HIGH' | 'URGENT';
+
 export interface DatePlan {
   id: number;
   boxId: number | null;
@@ -208,6 +211,9 @@ export interface DatePlan {
   quantity: number | null;
   actualQuantity: number | null;
   comment: string | null;
+  /** Deadline of the box's task (else of its parcel), YYYY-MM-DD. */
+  dueDate?: string | null;
+  priority?: Priority | null;
   orderRequestId: number | null;
   trackingNumberIn: number | null;
   status: string | null;
@@ -251,6 +257,9 @@ export interface ProductionTask {
   quantity: number;
   partSize: number | null;
   comment: string | null;
+  /** When the task should be done, YYYY-MM-DD; null: no deadline. */
+  dueDate?: string | null;
+  priority?: Priority | null;
   operations: { id: number; name: string; workerRole?: string | null }[];
   /** Chosen steps of the group operations; parentId names the group. */
   steps?: { id: number; name: string; parentId: number }[];
@@ -279,6 +288,10 @@ export interface ProductionTaskSave {
   /** Steps of the chosen group operations (e.g. passport, instruction for «Збирання»). */
   stepIds?: number[];
   comment: string | null;
+  /** Deadline (YYYY-MM-DD); null clears it. A parcel task without one takes the parcel's. */
+  dueDate?: string | null;
+  /** Null keeps the current one; a new task is NORMAL (a parcel task takes the parcel's). */
+  priority?: Priority | null;
   /** A task by quantity: one operation, no boxes, workers report what they made. */
   byQuantity?: boolean;
 }
@@ -317,6 +330,9 @@ export interface Order {
   productName: string | null;
   description: string | null;
   status: OrderStatus;
+  /** When the client expects the parcel back (DD.MM.YYYY). */
+  dueDate?: string | null;
+  priority?: Priority | null;
 }
 
 /** GET /api/order-requests/{id}: the entity itself, with the client and the delivery address. */
@@ -331,6 +347,9 @@ export interface OrderDetails {
   returnShipmentDate: string | null;
   description: string | null;
   status: OrderStatus;
+  /** YYYY-MM-DD. */
+  dueDate?: string | null;
+  priority?: Priority | null;
   addressToDelivery: string | null;
   contactName: string | null;
   contactPhone: string | null;
@@ -362,6 +381,8 @@ export interface OrderCreate {
   clientType: ClientType | null;
   contactName: string | null;
   contactPhone: string | null;
+  dueDate?: string | null;
+  priority?: Priority | null;
 }
 
 /** PATCH /api/order-requests/{id} replaces every field: always send the whole order. */
@@ -384,6 +405,10 @@ export interface OrderUpdate {
   /** Empty clears it; the old UI sends null, which keeps the stored value. */
   contactName: string | null;
   contactPhone: string | null;
+  /** YYYY-MM-DD; empty clears it, null keeps it. */
+  dueDate?: string | null;
+  /** Null keeps it. */
+  priority?: Priority | null;
 }
 
 export interface HomeRework {
