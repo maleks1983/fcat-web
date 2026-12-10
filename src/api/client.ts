@@ -33,9 +33,52 @@ const STATUS_MESSAGES: Record<number, string> = {
   401: 'Потрібно увійти',
   403: 'Недостатньо прав',
   404: 'Не знайдено',
-  409: 'Конфлікт: такий запис уже існує',
+  409: 'Дію зараз не можна виконати',
   500: 'Помилка сервера',
 };
+
+/** The backend's English refusals, as the user should read them. */
+const SERVER_MESSAGES: Record<string, string> = {
+  'User must open a shift before receiving a task': 'Спочатку відкрийте зміну: без неї завдання взяти не можна',
+  'User already has an active task': 'У вас уже є завдання в роботі: спершу завершіть його',
+  'Task has already been taken by another user': 'Це завдання вже взяв інший працівник',
+  'Task is already completed': 'Це завдання вже виконане',
+  'Tasks cannot be started after 23:00': 'Після 23:00 завдання брати не можна',
+  'Task belongs to another user': 'Це завдання іншого працівника',
+  'Task cannot be split by this user': 'Розділити це завдання може лише той, хто його взяв',
+  'User role does not permit this operation': 'Ця операція не для вашої ролі',
+  'Some parts are already in work': 'Частину коробок уже взяли в роботу',
+  'Actual quantity cannot be negative': 'Кількість не може бути від’ємною',
+  'Planned quantity exceeds rework batch quantity': 'Кількість більша, ніж у посилці',
+  'Split quantity must be smaller than task quantity': 'Кількість для поділу має бути меншою за кількість у завданні',
+  'Split data is required': 'Вкажіть, як поділити завдання',
+  'Choose at least one operation': 'Виберіть хоча б одну операцію',
+  'Order has no product': 'У замовлення не вибрано продукт',
+  'Order request is not awaiting rework': 'Посилка не чекає переробки',
+  'Part size must be positive': 'Розмір частини має бути більшим за 0',
+  'Quantity must be positive': 'Кількість має бути більшою за 0',
+  'Start date and product are required': 'Вкажіть дату початку й продукт',
+  'Unknown client': 'Невідомий клієнт',
+  'Unknown operation': 'Невідома операція',
+  'Unknown order': 'Невідоме замовлення',
+  'Unknown product': 'Невідомий продукт',
+  'User is deactivated': 'Користувача деактивовано',
+  'User does not exist': 'Користувача не знайдено',
+  'User not found': 'Користувача не знайдено',
+  'Board not found': 'Плату не знайдено',
+  'Invalid period': 'Неправильний період',
+  'Only a month that is over can be closed': 'Закрити можна лише місяць, що вже минув',
+  'Another user must be selected': 'Виберіть іншого працівника',
+};
+
+/** Spring's bare status phrases ("Conflict", "Bad Request"…) say nothing to the user. */
+const STATUS_PHRASES = new Set(['Bad Request', 'Unauthorized', 'Forbidden', 'Not Found', 'Conflict', 'Internal Server Error', 'Unprocessable Entity']);
+
+function readable(message: string): string {
+  const text = message.trim();
+  if (!text || STATUS_PHRASES.has(text)) return '';
+  return SERVER_MESSAGES[text] ?? text;
+}
 
 async function errorFrom(response: Response): Promise<ApiError> {
   let message = '';
@@ -54,7 +97,7 @@ async function errorFrom(response: Response): Promise<ApiError> {
   }
   return new ApiError(
     response.status,
-    message || STATUS_MESSAGES[response.status] || `Помилка ${response.status}`,
+    readable(message) || STATUS_MESSAGES[response.status] || `Помилка ${response.status}`,
   );
 }
 
