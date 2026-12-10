@@ -166,6 +166,9 @@ export const plansApi = {
       actualQuantity: actualQuantity ?? null,
       doneStepIds: doneStepIds ?? null,
     }),
+  /** Task by quantity: what I made; finish ends my work on it, otherwise I go on. */
+  report: (id: number, quantity: number, finish: boolean) =>
+    api.post<DatePlan>(`/api/date-plans/${id}/report`, { actualQuantity: quantity, finish }),
   split: (id: number, quantity: number, targetUsername: string) =>
     api.post<DatePlan>(`/api/date-plans/${id}/split`, { quantity, targetUsername }),
 };

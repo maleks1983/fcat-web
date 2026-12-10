@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Badge, Button, Group, Modal, NumberInput, Paper, Stack, Text } from '@mantine/core';
-import { IconBookmark } from '@tabler/icons-react';
+import { Badge, Button, Group, Modal, NumberInput, Paper, Progress, Stack, Text } from '@mantine/core';
+import { IconBookmark, IconPlayerPlay } from '@tabler/icons-react';
 import { keys, plansApi } from '../api/endpoints';
 import type { DatePlan } from '../api/types';
 import { useAction } from '../lib/mutations';
@@ -15,6 +15,8 @@ interface TaskGroup {
   firstOperation: string | null;
   /** Boxes reserved by me, or at later operations: taken one by one. */
   boxes: DatePlan[];
+  /** Task by quantity: what is left; everyone starts it, nobody takes it away from the others. */
+  quantity: DatePlan | null;
 }
 
 /**
@@ -32,10 +34,12 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
       }
       let group = byTask.get(plan.productionTaskId);
       if (!group) {
-        group = { taskId: plan.productionTaskId, productName: plan.productName, free: [], freeQty: 0, firstOperation: null, boxes: [] };
+        group = { taskId: plan.productionTaskId, productName: plan.productName, free: [], freeQty: 0, firstOperation: null, boxes: [], quantity: null };
         byTask.set(plan.productionTaskId, group);
       }
-      if (plan.firstStep && !plan.reservedByUserId) {
+      if (plan.byQuantity) {
+        group.quantity = plan;
+      } else if (plan.firstStep && !plan.reservedByUserId) {
         group.free.push(plan);
         group.freeQty += plan.quantity ?? 0;
         group.firstOperation = plan.operationName ?? group.firstOperation;
@@ -60,6 +64,7 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
               </Text>
             )}
           </Group>
+          {group.quantity && <QuantityTaskRow plan={group.quantity} />}
           {group.free.length > 0 && (
             <Paper withBorder radius="lg" px="md" py="sm">
               <Group justify="space-between" wrap="wrap" gap="sm">
@@ -90,6 +95,53 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
       {loose.length > 0 && <TaskList plans={loose} canTake />}
       {reserving && <ReserveModal group={reserving} onClose={() => setReserving(null)} />}
     </Stack>
+  );
+}
+
+/** A task by quantity in the queue: how far it is, and «Розпочати» to join the work. */
+function QuantityTaskRow({ plan }: { plan: DatePlan }) {
+  const start = useAction((id: number) => plansApi.start(id), {
+    invalidate: [['plans'], ['journal'], ['production-tasks']],
+    success: 'Ви розпочали завдання',
+  });
+  const total = plan.taskQuantity ?? 0;
+  const done = plan.taskDoneQuantity ?? 0;
+  return (
+    <Paper withBorder radius="lg" px="md" py="sm">
+      <Group justify="space-between" wrap="wrap" gap="sm">
+        <Stack gap={4} style={{ flex: 1, minWidth: 220 }}>
+          <Group gap={6}>
+            {plan.operationName && (
+              <Badge variant="light" color="slate" tt="none">
+                {plan.operationName}
+              </Badge>
+            )}
+            <Badge variant="outline" color="gray" tt="none">
+              на кількість
+            </Badge>
+            <Text size="sm" c="dimmed">
+              зроблено {done} з {total} шт · залишилось {plan.quantity ?? 0} шт
+            </Text>
+          </Group>
+          <Progress value={total > 0 ? Math.min(100, (done / total) * 100) : 0} size="sm" radius="xl" />
+          {plan.comment && (
+            <Text size="xs" c="dimmed">
+              {plan.comment}
+            </Text>
+          )}
+          <Text size="xs" c="dimmed">
+            Завдання роблять кілька людей одночасно: розпочніть і вказуйте, скільки зробили.
+          </Text>
+        </Stack>
+        <Button
+          leftSection={<IconPlayerPlay size={16} />}
+          loading={start.pending}
+          onClick={() => start.run(plan.id).catch(() => undefined)}
+        >
+          Розпочати
+        </Button>
+      </Group>
+    </Paper>
   );
 }
 

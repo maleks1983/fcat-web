@@ -69,6 +69,8 @@ interface Group {
   waitingCount: number;
   activeCount: number;
   doneCount: number;
+  /** Task by quantity: how many workers are on it now. */
+  workers: number;
 }
 
 /**
@@ -142,9 +144,19 @@ export function PlanOverview({
           ? task.quantity
           : (order?.quantity ??
             all.filter((p) => !p.rework || p.status === all[0].status).reduce((sum, p) => sum + (p.quantity ?? 0), 0));
+        // A task by quantity: no boxes, its progress is the sum of the workers' reports.
+        const quantityDone = task?.byQuantity
+          ? (task.doneQuantity ?? all.filter((p) => p.completed).reduce((sum, p) => sum + qty(p), 0))
+          : 0;
+        const progress = task?.byQuantity
+          ? {
+              percent: Math.round(pct(quantityDone, total)),
+              steps: task.operations.map((op) => ({ name: op.name, percent: Math.round(pct(quantityDone, total)) })),
+            }
+          : chainProgress(all, task, total);
         return {
           key,
-          ...chainProgress(all, task, total),
+          ...progress,
           client: task?.clientName ?? order?.clientName ?? null,
           rework: Boolean(first.rework),
           title: first.rework
@@ -159,8 +171,13 @@ export function PlanOverview({
           boxed: taskBoxes.reduce((sum, box) => sum + (box.quantity ?? 0), 0),
           // Done box by box at the last step; the total is what the admin set or the parcel holds.
           total,
-          done: all.filter((p) => p.completed && isFinal(p, task)).reduce((sum, p) => sum + qty(p), 0),
-          active: all.filter((p) => p.started && !p.completed && isFinal(p, task)).reduce((sum, p) => sum + (p.quantity ?? 0), 0),
+          done: task?.byQuantity
+            ? quantityDone
+            : all.filter((p) => p.completed && isFinal(p, task)).reduce((sum, p) => sum + qty(p), 0),
+          active: task?.byQuantity
+            ? 0
+            : all.filter((p) => p.started && !p.completed && isFinal(p, task)).reduce((sum, p) => sum + (p.quantity ?? 0), 0),
+          workers: task?.byQuantity ? all.filter((p) => p.started && !p.completed).length : 0,
           waitingCount: all.filter((p) => stateOf(p) === 'waiting').length,
           activeCount: all.filter((p) => stateOf(p) === 'active').length,
           doneCount: all.filter((p) => stateOf(p) === 'done').length,
@@ -221,7 +238,12 @@ export function PlanOverview({
                             </Text>
                           )}
                           <Text fw={700}>· {group.total} шт</Text>
-                          {!group.rework ? (
+                          {group.task?.byQuantity ? (
+                            <Text size="sm" c="dimmed">
+                              на кількість · зроблено {group.done} · залишилось {Math.max(0, group.total - group.done)} ·
+                              працюють {group.workers}
+                            </Text>
+                          ) : !group.rework ? (
                             <Text size="sm" c="dimmed">
                               коробок {group.boxNumbers.size} · з діапазонами {group.boxed} шт
                             </Text>
@@ -288,8 +310,16 @@ export function PlanOverview({
                   )}
                 </Group>
                 <Accordion.Panel>
-                  {group.task && <TaskHeader task={group.task} onDelete={onDeleteTask} onEdit={onEditTask} />}
-                  {group.task ? (
+                  {group.task && (
+                    <TaskHeader
+                      task={group.task}
+                      onDelete={onDeleteTask}
+                      onEdit={onEditTask}
+                      open={group.task.byQuantity ? group.all.find((p) => !p.started && !p.completed) : undefined}
+                      onClose={onDelete}
+                    />
+                  )}
+                  {group.task && !group.task.byQuantity ? (
                     <BoxList
                       group={group}
                       boxIds={boxRows}
@@ -307,6 +337,7 @@ export function PlanOverview({
                               key={plan.id}
                               plan={plan}
                               boxNumber={group.boxNumbers.get(plan.boxId ?? plan.id)}
+                              hideBox={Boolean(plan.byQuantity)}
                               day={day}
                               withActions={withActions}
                               onEdit={onEdit}
@@ -317,7 +348,7 @@ export function PlanOverview({
                       </Table>
                     </Table.ScrollContainer>
                   )}
-                  {(group.task ? groupBoxIds.length : group.items.length) > ROWS_PER_GROUP && (
+                  {(group.task && !group.task.byQuantity ? groupBoxIds.length : group.items.length) > ROWS_PER_GROUP && (
                     <Button
                       variant="subtle"
                       size="xs"
@@ -326,7 +357,7 @@ export function PlanOverview({
                     >
                       {showAll[group.key]
                         ? 'Згорнути'
-                        : `Показати всі (${group.task ? groupBoxIds.length : group.items.length})`}
+                        : `Показати всі (${group.task && !group.task.byQuantity ? groupBoxIds.length : group.items.length})`}
                     </Button>
                   )}
                 </Accordion.Panel>
@@ -378,6 +409,11 @@ function PlanRow({
                   {plan.operationName}
                 </Badge>
               )}
+              {plan.byQuantity && (
+                <Text size="sm" c="dimmed">
+                  {plan.completed ? 'звіт' : plan.started ? 'працює' : 'залишок'}
+                </Text>
+              )}
             </Group>
           )}
           {day && plan.planDate !== day && (
@@ -387,7 +423,8 @@ function PlanRow({
           )}
         </Table.Td>
         <Table.Td ta="right" fw={700}>
-          {plan.actualQuantity ?? plan.quantity}
+          {/* A worker on a task by quantity has made nothing reported yet. */}
+          {plan.byQuantity && plan.started && !plan.completed ? '—' : (plan.actualQuantity ?? plan.quantity)}
         </Table.Td>
         <Table.Td>
           <StateBadge plan={plan} />
@@ -576,10 +613,15 @@ function TaskHeader({
   task,
   onDelete,
   onEdit,
+  open,
+  onClose,
 }: {
   task: ProductionTask;
   onDelete?: (task: ProductionTask) => void;
   onEdit?: (task: ProductionTask) => void;
+  /** Task by quantity: the row of what is left; removing it closes the task. */
+  open?: DatePlan;
+  onClose?: (plan: DatePlan) => void;
 }) {
   return (
     <Group justify="space-between" align="flex-start" mb="xs" wrap="wrap" gap="xs">
@@ -593,10 +635,18 @@ function TaskHeader({
             Замовник:
           </Text>{' '}
           {task.clientName ?? '—'} ·{' '}
-          <Text span c="dimmed">
-            Частини:
-          </Text>{' '}
-          {task.partSize ? `по ${task.partSize} шт` : 'одна'}
+          {task.byQuantity ? (
+            <Text span c="dimmed">
+              На кількість: зроблено {task.doneQuantity ?? 0} з {task.quantity} шт
+            </Text>
+          ) : (
+            <>
+              <Text span c="dimmed">
+                Частини:
+              </Text>{' '}
+              {task.partSize ? `по ${task.partSize} шт` : 'одна'}
+            </>
+          )}
         </Text>
         {task.operations.length > 0 && (
           <Text size="sm">
@@ -625,6 +675,13 @@ function TaskHeader({
           <Button variant="light" size="xs" onClick={() => onEdit(task)}>
             Редагувати завдання
           </Button>
+        )}
+        {open && onClose && (
+          <Tooltip label="Нові працівники не зможуть розпочати; ті, хто працює, вкажуть зроблене">
+            <Button variant="light" color="gray" size="xs" onClick={() => onClose(open)}>
+              Закрити завдання
+            </Button>
+          </Tooltip>
         )}
         {onDelete && (
           <Button variant="subtle" color="red" size="xs" onClick={() => onDelete(task)}>
