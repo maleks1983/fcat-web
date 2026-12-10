@@ -9,6 +9,7 @@ import { toDateValue, toIsoDate } from '../lib/format';
 import { DeadlineFields } from './Deadline';
 import { chosenStepIds, type ChainOperation } from '../lib/operationChain';
 import { OperationChainEditor } from './OperationChainEditor';
+import { ChangeHistory } from './ChangeHistory';
 import { useAction } from '../lib/mutations';
 
 /**
@@ -155,6 +156,7 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
           value={comment}
           onChange={(event) => setComment(event.currentTarget.value)}
         />
+        <ChangeHistory entity="production-tasks" entityId={task.id} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Скасувати
