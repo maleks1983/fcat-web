@@ -41,7 +41,23 @@ BACKEND_URL=http://192.168.1.10:8080
 npm run build
 ```
 
-The result goes to `dist/`. There are two ways to serve it.
+The result goes to `dist/`. There are three ways to serve it.
+
+### Quick option: `npm run serve` (other devices on the same network)
+
+```bash
+npm run serve
+```
+
+Builds the app and serves the production build on port 5181 for the whole network, with the
+same `/api` proxy as `npm run dev` (so `BACKEND_URL` in `.env.local` applies). Other devices open
+`http://<this-PC-IP>:5181`; the console prints the address as `Network:`. On Windows, allow Node.js
+through the firewall for private networks when asked. After code changes, stop it (Ctrl+C) and run
+it again. Measured on emulated Wi-Fi (20 Mbit/s): ~1 s and 0.3 MB instead of ~6–13 s and
+12–29 MB through the dev server.
+
+Keep `npm run dev` for your own development; for people who just use the site, give them this
+address or one of the options below.
 
 ### Option 1: through the fcat backend
 

@@ -9,6 +9,7 @@
     "build": "npm run typecheck && vite build",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "preview": "vite preview",
+    "serve": "vite build && vite preview",
     "lint": "eslint ."
   },
   "dependencies": {
