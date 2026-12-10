@@ -245,6 +245,8 @@ export interface ProductionTask {
   operations: { id: number; name: string; workerRole?: string | null }[];
   /** Chosen steps of the group operations; parentId names the group. */
   steps?: { id: number; name: string; parentId: number }[];
+  /** Operations boxes already took or did: they stay, in the same order. */
+  lockedOperationIds?: number[];
   createdAt: string;
 }
 

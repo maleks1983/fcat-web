@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Accordion, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text } from '@mantine/core';
+import { Accordion, ActionIcon, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import type { BoxReport, DatePlan, ProductionTask } from '../api/types';
 import { keys, ordersApi } from '../api/endpoints';
 import { groupKey } from '../lib/planGroups';
@@ -195,72 +196,89 @@ export function PlanOverview({
             const rows = showAll[group.key] ? group.items : group.items.slice(0, ROWS_PER_GROUP);
             return (
               <Accordion.Item key={group.key} value={group.key}>
-                <Accordion.Control>
-                  <Stack gap={6}>
-                    <Group justify="space-between" wrap="wrap" gap="xs">
-                      <Group gap="xs">
-                        <Text fw={700}>{group.title}</Text>
-                        {group.productName && (
-                          <Text size="sm" c="dimmed">
-                            {group.productName}
-                          </Text>
-                        )}
-                        {group.client && (
-                          <Text size="sm" fw={600}>
-                            {group.client}
-                          </Text>
-                        )}
-                        <Text fw={700}>· {group.total} шт</Text>
-                        {!group.rework ? (
-                          <Text size="sm" c="dimmed">
-                            коробок {group.boxNumbers.size} · з діапазонами {group.boxed} шт
-                          </Text>
-                        ) : (
-                          group.task && (
+                <Group gap={0} wrap="nowrap" align="flex-start">
+                  <Accordion.Control style={{ flex: 1 }}>
+                    <Stack gap={6}>
+                      <Group justify="space-between" wrap="wrap" gap="xs">
+                        <Group gap="xs">
+                          <Text fw={700}>{group.title}</Text>
+                          {group.productName && (
                             <Text size="sm" c="dimmed">
-                              коробок {group.boxNumbers.size}
+                              {group.productName}
                             </Text>
-                          )
-                        )}
+                          )}
+                          {group.client && (
+                            <Text size="sm" fw={600}>
+                              {group.client}
+                            </Text>
+                          )}
+                          <Text fw={700}>· {group.total} шт</Text>
+                          {!group.rework ? (
+                            <Text size="sm" c="dimmed">
+                              коробок {group.boxNumbers.size} · з діапазонами {group.boxed} шт
+                            </Text>
+                          ) : (
+                            group.task && (
+                              <Text size="sm" c="dimmed">
+                                коробок {group.boxNumbers.size}
+                              </Text>
+                            )
+                          )}
+                        </Group>
+                        <Group gap={6}>
+                          {!group.rework && group.boxed > group.total && (
+                            <Badge variant="filled" color="red" tt="none" title="Прошивальники запакували більше плат, ніж у завданні">
+                              прошито більше на {group.boxed - group.total} шт
+                            </Badge>
+                          )}
+                          {group.waitingCount > 0 && (
+                            <Badge variant="light" color="gray" tt="none">очікує {group.waitingCount}</Badge>
+                          )}
+                          {group.activeCount > 0 && (
+                            <Badge variant="light" color="slate" tt="none">в роботі {group.activeCount}</Badge>
+                          )}
+                          {group.doneCount > 0 && (
+                            <Badge variant="light" color="green" tt="none">готово {group.doneCount}</Badge>
+                          )}
+                        </Group>
                       </Group>
-                      <Group gap={6}>
-                        {!group.rework && group.boxed > group.total && (
-                          <Badge variant="filled" color="red" tt="none" title="Прошивальники запакували більше плат, ніж у завданні">
-                            прошито більше на {group.boxed - group.total} шт
-                          </Badge>
-                        )}
-                        {group.waitingCount > 0 && (
-                          <Badge variant="light" color="gray" tt="none">очікує {group.waitingCount}</Badge>
-                        )}
-                        {group.activeCount > 0 && (
-                          <Badge variant="light" color="slate" tt="none">в роботі {group.activeCount}</Badge>
-                        )}
-                        {group.doneCount > 0 && (
-                          <Badge variant="light" color="green" tt="none">готово {group.doneCount}</Badge>
-                        )}
-                      </Group>
-                    </Group>
-                    {group.steps.length > 0 && (
-                      <Group gap={6}>
-                        {group.steps.map((step, index) => (
-                          <Badge
-                            key={`${index}-${step.name}`}
-                            variant="light"
-                            color={step.percent >= 100 ? 'green' : step.percent > 0 ? 'slate' : 'gray'}
-                            tt="none"
-                            size="lg"
-                          >
-                            {step.name} {step.percent}%
-                          </Badge>
-                        ))}
-                      </Group>
-                    )}
-                    <Progress.Root size="md" radius="xl">
-                      <Progress.Section value={group.percent} color={color} />
-                      <Progress.Section value={pct(group.active, group.total)} color={color} style={{ opacity: 0.35 }} />
-                    </Progress.Root>
-                  </Stack>
-                </Accordion.Control>
+                      {group.steps.length > 0 && (
+                        <Group gap={6}>
+                          {group.steps.map((step, index) => (
+                            <Badge
+                              key={`${index}-${step.name}`}
+                              variant="light"
+                              color={step.percent >= 100 ? 'green' : step.percent > 0 ? 'slate' : 'gray'}
+                              tt="none"
+                              size="lg"
+                            >
+                              {step.name} {step.percent}%
+                            </Badge>
+                          ))}
+                        </Group>
+                      )}
+                      <Progress.Root size="md" radius="xl">
+                        <Progress.Section value={group.percent} color={color} />
+                        <Progress.Section value={pct(group.active, group.total)} color={color} style={{ opacity: 0.35 }} />
+                      </Progress.Root>
+                    </Stack>
+                  </Accordion.Control>
+                  {group.task && onEditTask && (
+                    <Tooltip label="Редагувати завдання">
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size="lg"
+                        mt="sm"
+                        mr="xs"
+                        aria-label="Редагувати завдання"
+                        onClick={() => onEditTask(group.task!)}
+                      >
+                        <IconPencil size={18} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                </Group>
                 <Accordion.Panel>
                   {group.task && <TaskHeader task={group.task} onDelete={onDeleteTask} onEdit={onEditTask} />}
                   <Table.ScrollContainer minWidth={0}>
