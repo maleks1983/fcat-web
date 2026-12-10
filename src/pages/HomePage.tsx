@@ -42,6 +42,7 @@ import { FlashedToday } from '../components/FlashedToday';
 import { ShiftCard } from '../components/ShiftCard';
 import { TaskCard } from '../components/TaskCard';
 import { TaskList } from '../components/TaskList';
+import { ProductionQueue } from '../components/ProductionQueue';
 import { formatNumber, formatTime, today } from '../lib/format';
 import { useNewTaskAlert } from '../lib/useNewTaskAlert';
 import { workLabel } from '../lib/labels';
@@ -181,7 +182,7 @@ function WorkerHome() {
         <>
           {availableProduction.length > 0 && (
             <Section title="Продакшн: доступні завдання" count={availableProduction.length}>
-              <TaskList plans={availableProduction} canTake />
+              <ProductionQueue plans={availableProduction} />
             </Section>
           )}
           {availableRework.length > 0 && (
