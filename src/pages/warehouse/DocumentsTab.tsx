@@ -13,7 +13,7 @@ import { DocumentModal } from './DocumentModal';
 import type { DocumentTarget } from './DocumentModal';
 
 type TypeFilter = 'ALL' | StockDocumentType;
-const TYPES: StockDocumentType[] = ['RECEIPT', 'SHIPMENT', 'INVENTORY'];
+const TYPES: StockDocumentType[] = ['RECEIPT', 'PRODUCTION', 'SHIPMENT', 'INVENTORY'];
 
 /** Receipts, shipments and stock counts; a row opens the document. */
 export function DocumentsTab() {
@@ -61,8 +61,11 @@ export function DocumentsTab() {
     {
       key: 'counterparty',
       label: 'Контрагент',
+      value: (row) => row.counterparty ?? (row.productionTaskId ? `Завдання №${row.productionTaskId}` : ''),
       render: (row) =>
-        row.counterparty ? (
+        row.productionTaskId ? (
+          <Text size="sm">Із завдання №{row.productionTaskId}</Text>
+        ) : row.counterparty ? (
           <Text size="sm">
             <Text span size="xs" c="dimmed">
               {COUNTERPARTY_LABELS[row.type]}:{' '}
@@ -74,7 +77,7 @@ export function DocumentsTab() {
         ),
     },
     { key: 'lineCount', label: 'Рядків', align: 'right', hideOnMobile: true },
-    { key: 'createdBy', label: 'Створив', render: (row) => row.createdBy || '—', hideOnMobile: true },
+    { key: 'createdBy', label: 'Створив', render: (row) => row.createdBy || 'автоматично', hideOnMobile: true },
     { key: 'comment', label: 'Коментар', render: (row) => row.comment || '—', hideOnMobile: true, hidden: true },
   ];
 

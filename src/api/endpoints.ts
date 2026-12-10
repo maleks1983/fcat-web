@@ -339,6 +339,8 @@ export const warehouseApi = {
   createItem: (dto: StockItemSave) => api.post<StockItem>('/api/warehouse/items', dto),
   updateItem: (id: number, dto: StockItemSave) => api.put<StockItem>(`/api/warehouse/items/${id}`, dto),
   removeItem: (id: number) => api.delete(`/api/warehouse/items/${id}`),
+  saveComponents: (id: number, rows: { componentId: number; quantity: number }[]) =>
+    api.put<StockItem>(`/api/warehouse/items/${id}/components`, rows),
   card: (id: number, from: string | null, to: string | null) =>
     api.get<StockItemCard>(`/api/warehouse/items/${id}/movements`, { from, to }),
   balances: (date: string | null) => api.get<StockBalance[]>('/api/warehouse/balances', { date }),
