@@ -69,6 +69,9 @@ const SERVER_MESSAGES: Record<string, string> = {
   'Invalid period': 'Неправильний період',
   'Only a month that is over can be closed': 'Закрити можна лише місяць, що вже минув',
   'Another user must be selected': 'Виберіть іншого працівника',
+  'Task is reserved by another user': 'Цю коробку зарезервував інший працівник',
+  'Nothing left to reserve': 'Вільних плат у цьому завданні вже немає',
+  'Unknown production task': 'Невідоме завдання',
 };
 
 /** Spring's bare status phrases ("Conflict", "Bad Request"…) say nothing to the user. */
@@ -77,6 +80,8 @@ const STATUS_PHRASES = new Set(['Bad Request', 'Unauthorized', 'Forbidden', 'Not
 function readable(message: string): string {
   const text = message.trim();
   if (!text || STATUS_PHRASES.has(text)) return '';
+  const left = /^Only (\d+) left to reserve$/.exec(text);
+  if (left) return `Вільно лише ${left[1]} шт`;
   return SERVER_MESSAGES[text] ?? text;
 }
 

@@ -155,6 +155,9 @@ export const plansApi = {
   update: (id: number, dto: DatePlanSave) => api.put<DatePlan>(`/api/date-plans/${id}`, dto),
   remove: (id: number) => api.delete(`/api/date-plans/${id}`),
   start: (id: number) => api.post<void>(`/api/date-plans/${id}/start`),
+  /** Reserves boards of a production task for me: whole boxes, the last one split. */
+  reserve: (productionTaskId: number, quantity: number) =>
+    api.post<DatePlan[]>('/api/date-plans/reserve', { productionTaskId, quantity }),
   complete: (id: number, actualQuantity?: number | null) =>
     api.post<void>(`/api/date-plans/${id}/complete`, { actualQuantity: actualQuantity ?? null }),
   split: (id: number, quantity: number, targetUsername: string) =>

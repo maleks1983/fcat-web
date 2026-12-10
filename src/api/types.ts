@@ -214,6 +214,11 @@ export interface DatePlan {
   startedByUsername: string | null;
   /** Id of the user who took the task; null for older tasks (and older backends). */
   startedByUserId?: string | null;
+  /** Who reserved the box (production): only they take it. */
+  reservedByUserId?: string | null;
+  reservedBy?: string | null;
+  /** In the worker's queue: the box is at its task's first operation, reserved by quantity. */
+  firstStep?: boolean | null;
   completed: boolean | null;
   completedAt: string | null;
 }

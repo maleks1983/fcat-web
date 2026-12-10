@@ -129,7 +129,13 @@ function TaskRow({ plan, canTake }: { plan: DatePlan; canTake: boolean }) {
     <div className={classes.row}>
       <div className={classes.main}>
         <Group gap={6} wrap="wrap" mb={2}>
-          <WorkBadge status={plan.status} />
+          {plan.operationName && !plan.status ? (
+            <Badge size="sm" variant="light" color="slate" tt="none">
+              {plan.operationName}
+            </Badge>
+          ) : (
+            <WorkBadge status={plan.status} />
+          )}
           {plan.rework && (
             <Badge size="sm" color="orange" variant="outline" tt="none" leftSection={<IconTruckDelivery size={11} />}>
               №{plan.trackingNumberIn ?? plan.orderRequestId}
@@ -138,6 +144,11 @@ function TaskRow({ plan, canTake }: { plan: DatePlan; canTake: boolean }) {
           {plan.boxId && (
             <Badge size="sm" color="gray" variant="outline" tt="none" leftSection={<IconBox size={11} />}>
               {plan.boxId}
+            </Badge>
+          )}
+          {plan.reservedByUserId && (
+            <Badge size="sm" color="green" variant="light" tt="none">
+              мій резерв
             </Badge>
           )}
           {plan.status === 'AWAITING_TESTING' && plan.middlePositionTest && (
