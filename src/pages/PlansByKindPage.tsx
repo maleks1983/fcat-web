@@ -8,6 +8,7 @@ import { EmptyState } from '../components/Section';
 import { PlanOverview } from '../components/PlanOverview';
 import { PlanForm } from '../components/PlanForm';
 import { ProductionTaskForm } from '../components/ProductionTaskForm';
+import { ProductionTaskEditForm } from '../components/ProductionTaskEditForm';
 import type { DatePlan, ProductionTask } from '../api/types';
 import { useDelete } from '../lib/mutations';
 import { today } from '../lib/format';
@@ -50,6 +51,7 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
     what: 'завдання з усіма частинами',
   });
   const [editing, setEditing] = useState<DatePlan | 'new' | null>(null);
+  const [editingTask, setEditingTask] = useState<ProductionTask | null>(null);
   const remove = useDelete(plansApi.remove, { invalidate: [['plans'], keys.orders], what: 'завдання' });
   const removePlan = (plan: DatePlan) =>
     remove(plan.id, rework ? `${plan.productName ?? 'Переробка'} №${plan.trackingNumberIn ?? plan.orderRequestId}` : plan.productName ?? undefined);
@@ -77,10 +79,11 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
                 ? `Посилка №${task.trackingNumberIn ?? task.orderRequestId} · ${task.productName}`
                 : `Завдання №${task.id} · ${task.productName}`,
             )
-          } onEdit={setEditing} onDelete={removePlan} />
+          } onEditTask={setEditingTask} onEdit={setEditing} onDelete={removePlan} />
       ) : (
         <EmptyState icon={<IconCalendarOff size={32} stroke={1.5} />} text={text.empty} />
       )}
+      {editingTask && <ProductionTaskEditForm task={editingTask} onClose={() => setEditingTask(null)} />}
       {editing === 'new' && <ProductionTaskForm defaultDate={day} rework={rework} onClose={() => setEditing(null)} />}
       {editing && editing !== 'new' && (
         <PlanForm

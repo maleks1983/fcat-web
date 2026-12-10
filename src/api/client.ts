@@ -72,6 +72,8 @@ const SERVER_MESSAGES: Record<string, string> = {
   'Task is reserved by another user': 'Цю коробку зарезервував інший працівник',
   'Nothing left to reserve': 'Вільних плат у цьому завданні вже немає',
   'Unknown production task': 'Невідоме завдання',
+  'The quantity can only grow once the task is started': 'Кількість запущеного завдання можна лише збільшити',
+  'The quantity of a parcel task follows the parcel': 'Кількість завдання переробки береться з посилки',
 };
 
 /** Spring's bare status phrases ("Conflict", "Bad Request"…) say nothing to the user. */
