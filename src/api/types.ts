@@ -906,3 +906,12 @@ export interface QualitySummary {
   byProduct: QualityCountRow[];
   byOperation: QualityCountRow[];
 }
+
+/** One hit of the global search: where it leads in the app. */
+export interface SearchResult {
+  type: 'BOARD' | 'BOX' | 'TASK' | 'ORDER' | 'CLIENT';
+  key: string;
+  title: string;
+  subtitle: string;
+  link: string;
+}

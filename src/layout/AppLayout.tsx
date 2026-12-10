@@ -29,6 +29,7 @@ import {
   IconWifiOff,
 } from "@tabler/icons-react";
 import { useAuth } from "../auth/auth";
+import { GlobalSearch } from "../components/GlobalSearch";
 import { useLiveUpdates } from "../api/live";
 import { isGroup, visibleEntries, visibleItems } from "../navigation";
 import type { NavItem } from "../navigation";
@@ -110,6 +111,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </Group>
 
           <Group gap="sm" wrap="nowrap">
+            {(hasRole("ADMIN") || hasRole("WAREHOUSE_KEEPER")) && <GlobalSearch />}
             <Tooltip
               label={live ? "Живі оновлення увімкнені" : "Немає живих оновлень"}
             >

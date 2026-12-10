@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Group, Skeleton, Stack } from '@mantine/core';
 import { IconCalendarOff, IconPlus } from '@tabler/icons-react';
@@ -28,6 +29,7 @@ const KINDS = {
 
 /** The day's tasks of one process: production of new boards, or rework of clients' boards. */
 export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) {
+  const [params] = useSearchParams();
   const text = KINDS[kind];
   // Unfinished tasks of any day plus the ones finished today; older finished ones are hidden.
   const day = today();
@@ -73,7 +75,7 @@ export default function PlansByKindPage({ kind }: { kind: keyof typeof KINDS }) 
       {plans.isLoading ? (
         <Skeleton height={240} radius="lg" />
       ) : list.length ? (
-        <PlanOverview plans={list} day={day} boxes={boxes.data} tasks={tasks.data} onDeleteTask={(task: ProductionTask) =>
+        <PlanOverview plans={list} day={day} focusTaskId={Number(params.get('task')) || null} boxes={boxes.data} tasks={tasks.data} onDeleteTask={(task: ProductionTask) =>
             removeTask(
               task.id,
               task.orderRequestId
