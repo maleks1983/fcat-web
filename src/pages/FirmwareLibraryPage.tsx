@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Badge,
@@ -7,10 +7,10 @@ import {
   Code,
   CopyButton,
   Group,
-  SegmentedControl,
   SimpleGrid,
   Skeleton,
   Stack,
+  Switch,
   Text,
   TextInput,
   Tooltip,
@@ -20,6 +20,7 @@ import { firmwareApi, keys } from '../api/endpoints';
 import type { Firmware } from '../api/types';
 import { useAuth } from '../auth/auth';
 import { PageHeader } from '../components/common';
+import { useFirmwareFilters } from '../components/FirmwareFilters';
 import { EmptyState } from '../components/Section';
 import { MCU_LABELS, WORK_MODE_LABELS } from '../lib/labels';
 import { formatTimer, matchesSearch } from '../lib/format';
@@ -28,19 +29,23 @@ import { FirmwareForm } from './admin/FirmwareSection';
 
 export default function FirmwareLibraryPage() {
   const { isAdmin } = useAuth();
-  const query = useQuery({ queryKey: keys.firmware, queryFn: firmwareApi.list });
+  // Only an admin may look into the archive: it is not for flashing.
+  const [showArchived, setShowArchived] = useState(false);
+  const withArchived = isAdmin && showArchived;
+  const query = useQuery({
+    queryKey: withArchived ? [...keys.firmware, 'with-archived'] : keys.firmware,
+    queryFn: withArchived ? firmwareApi.listWithArchived : firmwareApi.list,
+  });
   const [search, setSearch] = useState('');
-  const [mcu, setMcu] = useState('all');
+  const filters = useFirmwareFilters();
   const [adding, setAdding] = useState(false);
 
-  const list = useMemo(
-    () =>
-      (query.data ?? [])
-        .filter((fw) => mcu === 'all' || fw.mcuType === mcu)
-        .filter((fw) => matchesSearch(search, fw.name, fw.description, fw.fileName))
-        .sort((a, b) => a.name.localeCompare(b.name, 'uk', { numeric: true })),
-    [query.data, search, mcu],
-  );
+  const list = (query.data ?? [])
+    .filter(filters.matches)
+    .filter((fw) =>
+      matchesSearch(search, fw.name, fw.description, fw.fileName, fw.boardTypeName, fw.dataChecksumSha256),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, 'uk', { numeric: true }));
 
   return (
     <Stack gap="lg">
@@ -64,16 +69,20 @@ export default function FirmwareLibraryPage() {
           onChange={(event) => setSearch(event.currentTarget.value)}
           style={{ flex: 1, minWidth: 220, maxWidth: 400 }}
         />
-        <SegmentedControl
-          value={mcu}
-          onChange={setMcu}
-          data={[
-            { value: 'all', label: 'Усі' },
-            { value: 'C011', label: 'C011' },
-            { value: 'G030', label: 'G030' },
-          ]}
-        />
+        {filters.controls}
+        {isAdmin && (
+          <Switch
+            label="Показати архів"
+            checked={showArchived}
+            onChange={(event) => setShowArchived(event.currentTarget.checked)}
+          />
+        )}
       </Group>
+      {!query.isLoading && (
+        <Text size="sm" c="dimmed">
+          Знайдено: {list.length} з {query.data?.length ?? 0}
+        </Text>
+      )}
 
       {query.isLoading ? (
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
@@ -123,6 +132,16 @@ function FirmwareCard({ firmware: fw }: { firmware: Firmware }) {
           {fw.workMode && (
             <Badge variant="outline" color="gray" tt="none">
               {WORK_MODE_LABELS[fw.workMode]}
+            </Badge>
+          )}
+          {fw.boardTypeName && (
+            <Badge variant="outline" color="gray" tt="none">
+              {fw.boardTypeName}
+            </Badge>
+          )}
+          {fw.archived && (
+            <Badge variant="light" color="gray">
+              Архів
             </Badge>
           )}
         </Group>
