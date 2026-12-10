@@ -92,8 +92,8 @@ function DraftEditor({
   const [counterparty, setCounterparty] = useState(document?.counterparty ?? '');
   const [comment, setComment] = useState(document?.comment ?? '');
   const [lines, setLines] = useState<LineInput[]>(() =>
-    document?.lines?.length
-      ? document.lines.map((line) => newLine(String(line.itemId), line.quantity))
+    document?.lines?.some((line) => !line.consumed)
+      ? document.lines.filter((line) => !line.consumed).map((line) => newLine(String(line.itemId), line.quantity))
       : [newLine()],
   );
   const [busy, setBusy] = useState(false);
@@ -106,6 +106,7 @@ function DraftEditor({
   const remove = useAction((id: number) => warehouseApi.remove(id), { ...invalidate, success: 'Чернетку видалено' });
 
   const isCount = type === 'INVENTORY';
+  const isOutput = type === 'PRODUCTION';
   const counterpartyLabel = COUNTERPARTY_LABELS[type];
   const balanceOf = useMemo(() => new Map((balances.data ?? []).map((row) => [row.itemId, row.quantity])), [balances.data]);
   const used = new Set(lines.map((line) => line.itemId));
@@ -126,6 +127,24 @@ function DraftEditor({
     items: itemOptions.filter((option) => option.group === group).map(({ value, label }) => ({ value, label })),
   }));
   const unitOf = (itemId: string | null) => items.data?.find((item) => String(item.id) === itemId)?.unit ?? '';
+
+  /** Production output: what the products of the draft take by their specifications. */
+  const consumption = useMemo(() => {
+    if (!isOutput) return [];
+    const byId = new Map((items.data ?? []).map((item) => [String(item.id), item]));
+    const needed = new Map<number, { name: string; unit: string; quantity: number }>();
+    for (const line of lines) {
+      const item = line.itemId ? byId.get(line.itemId) : undefined;
+      const quantity = Number(line.quantity) || 0;
+      if (!item || quantity <= 0) continue;
+      for (const component of item.components) {
+        const row = needed.get(component.componentId) ?? { name: component.name, unit: component.unit, quantity: 0 };
+        row.quantity += component.quantity * quantity;
+        needed.set(component.componentId, row);
+      }
+    }
+    return [...needed.entries()].map(([id, row]) => ({ id, ...row, have: balanceOf.get(id) ?? 0 }));
+  }, [isOutput, items.data, lines, balanceOf]);
 
   const setLine = (key: number, patch: Partial<LineInput>) =>
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
@@ -206,7 +225,7 @@ function DraftEditor({
         </Badge>
         {document && (
           <Text size="xs" c="dimmed">
-            створив {document.createdBy ?? '—'}, {formatDateTime(document.createdAt)}
+            {document.createdBy ? `створив ${document.createdBy}` : 'створено автоматично'}, {formatDateTime(document.createdAt)}
           </Text>
         )}
       </Group>
@@ -227,7 +246,7 @@ function DraftEditor({
           <Table.Tr>
             <Table.Th>Позиція</Table.Th>
             {isCount && <Table.Th ta="right">За обліком</Table.Th>}
-            <Table.Th w={160}>{isCount ? 'Фактично' : 'Кількість'}</Table.Th>
+            <Table.Th w={160}>{isCount ? 'Фактично' : isOutput ? 'Випущено' : 'Кількість'}</Table.Th>
             {isCount ? <Table.Th ta="right">Різниця</Table.Th> : <Table.Th ta="right">Є на складі</Table.Th>}
             <Table.Th w={40} />
           </Table.Tr>
@@ -288,6 +307,13 @@ function DraftEditor({
           })}
         </Table.Tbody>
       </Table>
+      {isOutput && (
+        <ConsumptionTable
+          title="Списується за специфікацією"
+          rows={consumption.map((row) => ({ key: row.id, name: row.name, unit: row.unit, quantity: row.quantity, have: row.have }))}
+          empty="У вибраних виробів немає специфікації: комплектуючі не списуються. Задайте її в «Номенклатурі»."
+        />
+      )}
       <Group gap="sm">
         <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setLines((current) => [...current, newLine()])}>
           Додати рядок
@@ -329,6 +355,8 @@ function PostedDocument({ document, onClose }: { document: StockDocument; onClos
   });
   const isCount = document.type === 'INVENTORY';
   const counterpartyLabel = COUNTERPARTY_LABELS[document.type];
+  const outputs = (document.lines ?? []).filter((line) => !line.consumed);
+  const consumed = (document.lines ?? []).filter((line) => line.consumed);
 
   const undo = async () => {
     const confirmed = await confirmAction({
@@ -354,7 +382,7 @@ function PostedDocument({ document, onClose }: { document: StockDocument; onClos
           Проведено
         </Badge>
         <Text size="xs" c="dimmed">
-          {document.postedBy ?? '—'}, {formatDateTime(document.postedAt)}
+          {document.postedBy ?? 'автоматично'}, {formatDateTime(document.postedAt)}
         </Text>
       </Group>
       <Group gap="xl">
@@ -366,6 +394,11 @@ function PostedDocument({ document, onClose }: { document: StockDocument; onClos
             {counterpartyLabel}: <b>{document.counterparty || '—'}</b>
           </Text>
         )}
+        {document.productionTaskId && (
+          <Text size="sm">
+            Із завдання виробництва <b>№{document.productionTaskId}</b>
+          </Text>
+        )}
       </Group>
       <Table withTableBorder striped>
         <Table.Thead>
@@ -373,12 +406,12 @@ function PostedDocument({ document, onClose }: { document: StockDocument; onClos
             <Table.Th>Позиція</Table.Th>
             <Table.Th>Вид</Table.Th>
             {isCount && <Table.Th ta="right">За обліком</Table.Th>}
-            <Table.Th ta="right">{isCount ? 'Фактично' : 'Кількість'}</Table.Th>
+            <Table.Th ta="right">{isCount ? 'Фактично' : document.type === 'PRODUCTION' ? 'Випущено' : 'Кількість'}</Table.Th>
             {isCount && <Table.Th ta="right">Різниця</Table.Th>}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {(document.lines ?? []).map((line) => (
+          {outputs.map((line) => (
             <Table.Tr key={line.itemId}>
               <Table.Td>{line.itemName}</Table.Td>
               <Table.Td>
@@ -399,6 +432,13 @@ function PostedDocument({ document, onClose }: { document: StockDocument; onClos
           ))}
         </Table.Tbody>
       </Table>
+      {document.type === 'PRODUCTION' && (
+        <ConsumptionTable
+          title="Списано за специфікацією"
+          rows={consumed.map((line) => ({ key: line.itemId, name: line.itemName, unit: line.unit, quantity: line.quantity }))}
+          empty="Комплектуючі не списувалися: у виробів не було специфікації."
+        />
+      )}
       {document.comment && (
         <Alert variant="light" color="gray" title="Коментар">
           {document.comment}
@@ -412,6 +452,53 @@ function PostedDocument({ document, onClose }: { document: StockDocument; onClos
           Закрити
         </Button>
       </Group>
+    </Stack>
+  );
+}
+
+/** Components a production output takes; with `have`, what is in stock now (short in red). */
+function ConsumptionTable({
+  title,
+  rows,
+  empty,
+}: {
+  title: string;
+  rows: { key: number; name: string; unit: string; quantity: number; have?: number }[];
+  empty: string;
+}) {
+  const withStock = rows.some((row) => row.have !== undefined);
+  return (
+    <Stack gap={4}>
+      <Text size="sm" fw={600}>
+        {title}
+      </Text>
+      {rows.length === 0 ? (
+        <Text size="xs" c="dimmed">
+          {empty}
+        </Text>
+      ) : (
+        <Table withTableBorder verticalSpacing={4}>
+          <Table.Tbody>
+            {rows.map((row) => {
+              const short = row.have !== undefined && row.quantity > row.have;
+              return (
+                <Table.Tr key={row.key}>
+                  <Table.Td>{row.name}</Table.Td>
+                  <Table.Td ta="right" fw={600} c="red">
+                    −{formatQuantity(row.quantity, row.unit)}
+                  </Table.Td>
+                  {withStock && (
+                    <Table.Td ta="right" c={short ? 'red' : 'dimmed'}>
+                      {short ? 'бракує, є ' : 'є '}
+                      {formatQuantity(row.have, row.unit)}
+                    </Table.Td>
+                  )}
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      )}
     </Stack>
   );
 }

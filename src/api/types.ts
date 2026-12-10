@@ -680,7 +680,8 @@ export interface FlashingWork {
 
 /** PRODUCT: a product of the catalog (made automatically); COMPONENT: added by the warehouse. */
 export type StockItemKind = 'PRODUCT' | 'COMPONENT';
-export type StockDocumentType = 'RECEIPT' | 'SHIPMENT' | 'INVENTORY';
+/** PRODUCTION: output of products, their components by specification go out. */
+export type StockDocumentType = 'RECEIPT' | 'SHIPMENT' | 'INVENTORY' | 'PRODUCTION';
 export type StockDocumentStatus = 'DRAFT' | 'POSTED';
 
 export interface StockItem {
@@ -693,6 +694,16 @@ export interface StockItem {
   minQuantity: number | null;
   archived: boolean;
   comment: string | null;
+  /** Specification: what one unit is made of. */
+  components: StockComponent[];
+}
+
+export interface StockComponent {
+  componentId: number;
+  name: string;
+  unit: string;
+  /** Per one unit of the item. */
+  quantity: number;
 }
 
 /** Fields to change; a product's name comes from the catalog. */
@@ -727,6 +738,8 @@ export interface StockDocumentLine {
   /** Stock count, once posted: what the books said. */
   bookQuantity: number | null;
   difference: number | null;
+  /** Production output: a component used up by the specification (goes out). */
+  consumed: boolean;
 }
 
 export interface StockDocument {
@@ -741,6 +754,8 @@ export interface StockDocument {
   createdAt: string;
   postedBy: string | null;
   postedAt: string | null;
+  /** Output booked automatically from this production task. */
+  productionTaskId: number | null;
   lineCount: number;
   /** Only when one document is read. */
   lines: StockDocumentLine[] | null;
