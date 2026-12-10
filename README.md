@@ -20,6 +20,15 @@ npm run dev
 
 Open http://localhost:5180. Requests to `/api` and `/uploads` are proxied to the backend, so no CORS setup is needed.
 
+The dev server is for development only: it serves unminified sources, one file per module, and
+the very first start after `npm install` (or a dependency change) pre-bundles dependencies, so
+the first page load is noticeably slower. For everyday use on the shop floor run the production
+build below (nginx image or the backend's `static/`), which loads in a fraction of the time.
+
+Tabler icons are imported per file through a small Vite plugin (`vite-plugins/tablerIcons.ts`):
+keep writing `import { IconX } from '@tabler/icons-react'`, the plugin rewrites it so the dev
+server never loads the ~5 MB barrel of all icons.
+
 If the backend runs at a different address, create a `.env.local` file:
 
 ```
