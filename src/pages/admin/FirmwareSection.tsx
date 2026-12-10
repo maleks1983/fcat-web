@@ -25,6 +25,7 @@ import { IconArchive, IconArchiveOff, IconDownload, IconFileUpload, IconPlus } f
 import { boardTypesApi, firmwareApi, keys } from '../../api/endpoints';
 import type { Firmware, FirmwareSave, McuType, WorkMode } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
+import { useFirmwareFilters } from '../../components/FirmwareFilters';
 import type { Column } from '../../components/DataTable';
 import { RowActions } from '../../components/common';
 import { DurationInput } from '../../components/DurationInput';
@@ -50,6 +51,7 @@ export function FirmwareSection() {
     queryFn: showArchived ? firmwareApi.listWithArchived : firmwareApi.list,
   });
   const [editing, setEditing] = useState<Firmware | 'new' | null>(null);
+  const filters = useFirmwareFilters();
 
   const update = useAction(
     ({ id, dto }: { id: number; dto: FirmwareSave }) => firmwareApi.update(id, dto),
@@ -150,7 +152,7 @@ export function FirmwareSection() {
   return (
     <>
       <DataTable
-        rows={query.data}
+        rows={query.data?.filter(filters.matches)}
         loading={query.isLoading}
         error={query.error}
         columns={columns}
@@ -192,7 +194,8 @@ export function FirmwareSection() {
           </RowActions>
         )}
         toolbar={
-          <Group>
+          <Group gap="sm" wrap="wrap">
+            {filters.controls}
             <Switch
               label="Показати архів"
               checked={showArchived}
