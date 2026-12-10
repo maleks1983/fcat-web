@@ -1,14 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ActionIcon,
-  Badge,
   Button,
   Grid,
   Group,
   Modal,
   NumberInput,
-  Paper,
   Select,
   SimpleGrid,
   Stack,
@@ -16,14 +13,14 @@ import {
   Textarea,
 } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { IconGripVertical, IconPlayerPlay, IconX } from '@tabler/icons-react';
+import { IconPlayerPlay } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { adminApi, keys, operationsApi, ordersApi, productionTasksApi, productsApi } from '../api/endpoints';
-import type { Operation } from '../api/types';
 import { toIsoDate } from '../lib/format';
-import { ROLE_LABELS } from '../lib/labels';
 import { useAction } from '../lib/mutations';
 import { ProductFirmwarePanel } from './ProductFirmwarePanel';
+import { chosenStepIds, type ChainOperation } from '../lib/operationChain';
+import { OperationChainEditor } from './OperationChainEditor';
 
 /** Parcel stages a rework task can start from (as the backend allows). */
 const REWORK_STAGES = new Set(['AWAITING_DISASSEMBLY', 'AWAITING_FLASH', 'AWAITING_TESTING', 'AWAITING_ASSEMBLY']);
@@ -63,17 +60,12 @@ export function ProductionTaskForm({
   const [quantity, setQuantity] = useState<number | ''>('');
   const [partSize, setPartSize] = useState<number | ''>('');
   const [comment, setComment] = useState('');
-  const [chosen, setChosen] = useState<Operation[]>([]);
-  const [dragged, setDragged] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<ChainOperation[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const order = (orders.data ?? []).find((o) => String(o.id) === orderId);
   const product = (products.data ?? []).find((p) => String(p.id) === productId);
-  const available = (product?.operations ?? []).filter((op) => !chosen.some((c) => c.id === op.id));
-  // Any other operation from «Довідники → Операції» can be added too.
-  const extraOptions = (allOperations.data ?? [])
-    .filter((op) => !chosen.some((c) => c.id === op.id) && !(product?.operations ?? []).some((p) => p.id === op.id))
-    .map((op) => ({ value: String(op.id), label: op.name }));
+  const [skippedSteps, setSkippedSteps] = useState<number[]>([]);
   const parts = splitQuantity(Number(quantity) || 0, partSize === '' ? null : Number(partSize));
 
   const productOptions = useMemo(
@@ -114,14 +106,6 @@ export function ProductionTaskForm({
     setChosen([]);
   };
 
-  const move = (from: number, to: number) =>
-    setChosen((list) => {
-      const next = [...list];
-      const [item] = next.splice(from, 1);
-      next.splice(to, 0, item);
-      return next;
-    });
-
   const submit = async () => {
     const found: Record<string, string> = {};
     if (!startDate) found.startDate = 'Вкажіть дату початку';
@@ -142,6 +126,7 @@ export function ProductionTaskForm({
         quantity: Number(quantity),
         partSize: partSize === '' ? null : Number(partSize),
         operationIds: chosen.map((op) => op.id),
+        stepIds: chosenStepIds(chosen, allOperations.data ?? [], skippedSteps),
         comment: comment.trim() || null,
       });
       onClose();
@@ -235,83 +220,19 @@ export function ProductionTaskForm({
                 <Text size="xs" c="dimmed">
                   Натискайте операції в тому порядку, в якому їх виконують. Порядок можна змінити перетягуванням.
                 </Text>
-                {product.operations.length === 0 ? (
+                {product.operations.length === 0 && (
                   <Text size="sm" c="dimmed">
                     У цього продукту немає своїх операцій: додайте потрібні з довідника нижче.
                   </Text>
-                ) : (
-                  <Group gap={6}>
-                    {available.map((op) => (
-                      <Badge
-                        key={op.id}
-                        variant="light"
-                        color="gray"
-                        tt="none"
-                        size="lg"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => setChosen((list) => [...list, op])}
-                      >
-                        + {op.name}
-                      </Badge>
-                    ))}
-                  </Group>
                 )}
-                <Select
-                  placeholder="Додати іншу операцію з довідника"
-                  searchable
-                  data={extraOptions}
-                  value={null}
-                  onChange={(value) => {
-                    const op = (allOperations.data ?? []).find((o) => String(o.id) === value);
-                    if (op) setChosen((list) => [...list, op]);
-                  }}
-                  nothingFoundMessage="Операцію не знайдено"
+                <OperationChainEditor
+                  chosen={chosen}
+                  onChange={setChosen}
+                  suggestions={product.operations}
+                  allOperations={allOperations.data ?? []}
+                  skippedSteps={skippedSteps}
+                  onSkippedStepsChange={setSkippedSteps}
                 />
-                {chosen.length > 0 && (
-                  <Stack gap={4}>
-                    {chosen.map((op, index) => (
-                      <Paper
-                        key={op.id}
-                        withBorder
-                        radius="md"
-                        px="xs"
-                        py={4}
-                        draggable
-                        onDragStart={() => setDragged(index)}
-                        onDragOver={(event) => {
-                          event.preventDefault();
-                          if (dragged !== null && dragged !== index) {
-                            move(dragged, index);
-                            setDragged(index);
-                          }
-                        }}
-                        onDragEnd={() => setDragged(null)}
-                        style={{ cursor: 'grab', opacity: dragged === index ? 0.5 : 1 }}
-                      >
-                        <Group justify="space-between" wrap="nowrap">
-                          <Group gap="xs" wrap="nowrap">
-                            <IconGripVertical size={16} color="var(--mantine-color-dimmed)" />
-                            <Text size="sm" fw={600} w={20}>
-                              {index + 1}.
-                            </Text>
-                            <Text size="sm">{op.name}</Text>
-                            <Text size="xs" c="dimmed">
-                              {ROLE_LABELS[op.workerRole ?? 'OPERATOR']}
-                            </Text>
-                          </Group>
-                          <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            aria-label="Прибрати операцію"
-                            onClick={() => setChosen((list) => list.filter((c) => c.id !== op.id))}
-                          >
-                            <IconX size={14} />
-                          </ActionIcon>
-                        </Group>
-                      </Paper>
-                    ))}
-                  </Stack>
-                )}
                 {errors.operations && (
                   <Text size="xs" c="red">
                     {errors.operations}

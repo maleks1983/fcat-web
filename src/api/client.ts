@@ -72,6 +72,11 @@ const SERVER_MESSAGES: Record<string, string> = {
   'Task is reserved by another user': 'Цю коробку зарезервував інший працівник',
   'Nothing left to reserve': 'Вільних плат у цьому завданні вже немає',
   'Unknown production task': 'Невідоме завдання',
+  'Not all steps are done': 'Відмітьте всі кроки, перш ніж завершити',
+  'A step must belong to a chosen operation group': 'Крок має належати вибраній групі операцій',
+  'A step cannot be a group itself': 'Крок не може бути групою',
+  'A group cannot be a step of another group': 'Група не може бути кроком іншої групи',
+  'Unknown operation group': 'Невідома група операцій',
   'The quantity can only grow once the task is started': 'Кількість запущеного завдання можна лише збільшити',
   'The quantity of a parcel task follows the parcel': 'Кількість завдання переробки береться з посилки',
 };

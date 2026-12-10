@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -6,6 +7,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Group,
   Modal,
   NumberInput,
@@ -33,6 +35,10 @@ const PLAN_KEYS = [['plans'], ['journal'], keys.orders];
 export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | 'active' | 'done' }) {
   const [completing, setCompleting] = useState(false);
   const [splitting, setSplitting] = useState(false);
+  // Ticks of the checklist survive a reload until the box is done.
+  const [ticked, setTicked] = useLocalStorage<number[]>({ key: `fcat.steps.${plan.id}`, defaultValue: [] });
+  const steps = plan.steps ?? [];
+  const allTicked = steps.every((step) => ticked.includes(step.id));
 
   const start = useAction((id: number) => plansApi.start(id), {
     invalidate: PLAN_KEYS,
@@ -44,7 +50,13 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
       <Group justify="space-between" align="flex-start" wrap="nowrap" mb="xs">
         <Stack gap={4} style={{ minWidth: 0 }}>
           <Group gap={6}>
-            <WorkBadge status={plan.status} />
+            {plan.operationName && !plan.status ? (
+              <Badge variant="light" color="slate" tt="none">
+                {plan.operationName}
+              </Badge>
+            ) : (
+              <WorkBadge status={plan.status} />
+            )}
             {plan.rework && (
               <Badge color="orange" variant="outline" tt="none" leftSection={<IconTruckDelivery size={12} />}>
                 №{plan.trackingNumberIn ?? plan.orderRequestId}
@@ -97,6 +109,25 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
         {plan.comment && (
           <Comment text={plan.comment} lines={0} />
         )}
+        {mode === 'active' && steps.length > 0 && (
+          <Stack gap={6} my={6}>
+            <Text size="sm" fw={600}>
+              Що зробити ({steps.filter((step) => ticked.includes(step.id)).length} з {steps.length})
+            </Text>
+            {steps.map((step) => (
+              <Checkbox
+                key={step.id}
+                size="md"
+                label={step.name}
+                checked={ticked.includes(step.id)}
+                onChange={(event) => {
+                  const on = event.currentTarget.checked;
+                  setTicked((list) => (on ? [...list, step.id] : list.filter((id) => id !== step.id)));
+                }}
+              />
+            ))}
+          </Stack>
+        )}
         {mode === 'active' && plan.startedAt && (
           <Text size="xs" c="dimmed">
             Почато о {formatTime(plan.startedAt)}
@@ -130,22 +161,43 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
           >
             Поділити
           </Button>
-          <Button size="md" color="teal" leftSection={<IconCheck size={18} />} onClick={() => setCompleting(true)}>
+          <Button
+            size="md"
+            color="teal"
+            leftSection={<IconCheck size={18} />}
+            disabled={!allTicked}
+            title={allTicked ? undefined : 'Спершу відмітьте всі кроки'}
+            onClick={() => setCompleting(true)}
+          >
             Готово
           </Button>
         </Group>
       )}
 
-      {completing && <CompleteModal plan={plan} onClose={() => setCompleting(false)} />}
+      {completing && (
+        <CompleteModal
+          plan={plan}
+          doneStepIds={steps.length ? steps.map((step) => step.id) : undefined}
+          onClose={() => setCompleting(false)}
+        />
+      )}
       {splitting && <SplitModal plan={plan} onClose={() => setSplitting(false)} />}
     </Card>
   );
 }
 
-function CompleteModal({ plan, onClose }: { plan: DatePlan; onClose: () => void }) {
+function CompleteModal({
+  plan,
+  doneStepIds,
+  onClose,
+}: {
+  plan: DatePlan;
+  doneStepIds?: number[];
+  onClose: () => void;
+}) {
   const [quantity, setQuantity] = useState<number | ''>(plan.quantity ?? 0);
   const complete = useAction(
-    ({ id, actual }: { id: number; actual: number | null }) => plansApi.complete(id, actual),
+    ({ id, actual }: { id: number; actual: number | null }) => plansApi.complete(id, actual, doneStepIds),
     { invalidate: [...PLAN_KEYS, ['shifts']], success: 'Завдання виконано' },
   );
 
@@ -177,6 +229,7 @@ function CompleteModal({ plan, onClose }: { plan: DatePlan; onClose: () => void 
                   id: plan.id,
                   actual: quantity === '' || quantity === plan.quantity ? null : Number(quantity),
                 });
+                localStorage.removeItem(`fcat.steps.${plan.id}`);
                 onClose();
               } catch {
                 /* shown */

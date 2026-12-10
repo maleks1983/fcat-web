@@ -160,8 +160,12 @@ export const plansApi = {
   /** Reserves boards of a production task for me: whole boxes, the last one split. */
   reserve: (productionTaskId: number, quantity: number) =>
     api.post<DatePlan[]>('/api/date-plans/reserve', { productionTaskId, quantity }),
-  complete: (id: number, actualQuantity?: number | null) =>
-    api.post<void>(`/api/date-plans/${id}/complete`, { actualQuantity: actualQuantity ?? null }),
+  /** doneStepIds: the ticked checklist of a box at a group operation (all steps are required). */
+  complete: (id: number, actualQuantity?: number | null, doneStepIds?: number[]) =>
+    api.post<void>(`/api/date-plans/${id}/complete`, {
+      actualQuantity: actualQuantity ?? null,
+      doneStepIds: doneStepIds ?? null,
+    }),
   split: (id: number, quantity: number, targetUsername: string) =>
     api.post<DatePlan>(`/api/date-plans/${id}/split`, { quantity, targetUsername }),
 };

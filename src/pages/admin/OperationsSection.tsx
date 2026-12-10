@@ -19,19 +19,29 @@ const WORKER_ROLE_OPTIONS = (['OPERATOR', 'FLASHER', 'TESTER'] as const).map((va
 }));
 
 const toSave = ({ id: _id, ...rest }: Operation): OperationSave => rest;
+/** The server keeps the group on null, so «no group» goes as 0. */
+const withGroup = (dto: OperationSave): OperationSave => ({ ...dto, parentId: dto.parentId ?? 0 });
 
 export function OperationsSection() {
   const query = useQuery({ queryKey: keys.operations, queryFn: () => operationsApi.list() });
   const [editing, setEditing] = useState<Operation | 'new' | null>(null);
 
   const update = useAction(
-    ({ id, dto }: { id: number; dto: OperationSave }) => operationsApi.update(id, dto),
+    ({ id, dto }: { id: number; dto: OperationSave }) => operationsApi.update(id, withGroup(dto)),
     { invalidate: [keys.operations, keys.products], success: 'Збережено' },
   );
   const remove = useDelete(operationsApi.remove, {
     invalidate: [keys.operations, keys.products],
     what: 'операцію',
   });
+
+  const all = query.data ?? [];
+  const nameOf = (id: number | null | undefined) => all.find((op) => op.id === id)?.name;
+  const isGroup = (op: Operation) => all.some((other) => other.parentId === op.id);
+  // A step can join a standalone operation; a group cannot be a step.
+  const groupOptions = all
+    .filter((op) => op.parentId == null)
+    .map((op) => ({ value: String(op.id), label: op.name }));
 
   const columns: Column<Operation>[] = [
     { key: 'number', label: '№', editor: { type: 'number', min: 0 } },
@@ -63,6 +73,21 @@ export function OperationsSection() {
       render: (op) => ROLE_LABELS[op.workerRole ?? 'OPERATOR'],
       editor: { type: 'select', options: WORKER_ROLE_OPTIONS },
     },
+    {
+      key: 'parentId',
+      label: 'Група',
+      value: (op) => nameOf(op.parentId) ?? (isGroup(op) ? 'група' : ''),
+      render: (op) =>
+        op.parentId != null ? (
+          <span>крок групи «{nameOf(op.parentId) ?? op.parentId}»</span>
+        ) : isGroup(op) ? (
+          <Badge variant="light" color="slate" tt="none">
+            група: {all.filter((other) => other.parentId === op.id).length} кроків
+          </Badge>
+        ) : (
+          '—'
+        ),
+    },
     { key: 'active', label: 'Активна', editor: { type: 'boolean' } },
   ];
 
@@ -91,22 +116,37 @@ export function OperationsSection() {
         }
       />
       {editing && (
-        <OperationForm operation={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
+        <OperationForm
+          operation={editing === 'new' ? null : editing}
+          groups={groupOptions.filter((option) => editing === 'new' || option.value !== String(editing.id))}
+          isGroup={editing !== 'new' && isGroup(editing)}
+          onClose={() => setEditing(null)}
+        />
       )}
     </>
   );
 }
 
-function OperationForm({ operation, onClose }: { operation: Operation | null; onClose: () => void }) {
+function OperationForm({
+  operation,
+  groups,
+  isGroup,
+  onClose,
+}: {
+  operation: Operation | null;
+  groups: { value: string; label: string }[];
+  isGroup: boolean;
+  onClose: () => void;
+}) {
   const save = useAction(
     (dto: OperationSave) =>
-      operation ? operationsApi.update(operation.id, dto) : operationsApi.create(dto),
+      operation ? operationsApi.update(operation.id, withGroup(dto)) : operationsApi.create(withGroup(dto)),
     { invalidate: [keys.operations, keys.products], success: 'Операцію збережено' },
   );
   const form = useForm<OperationSave>({
     initialValues: operation
       ? toSave(operation)
-      : { number: null, name: '', standardSeconds: null, coefficient: 1, active: true, workerRole: 'OPERATOR' },
+      : { number: null, name: '', standardSeconds: null, coefficient: 1, active: true, workerRole: 'OPERATOR', parentId: null },
     validate: { name: (value) => (value.trim() ? null : 'Вкажіть назву') },
   });
 
@@ -143,6 +183,20 @@ function OperationForm({ operation, onClose }: { operation: Operation | null; on
             data={WORKER_ROLE_OPTIONS}
             allowDeselect={false}
             {...form.getInputProps('workerRole')}
+          />
+          <Select
+            label="Входить у групу"
+            description={
+              isGroup
+                ? 'Це група: у неї є свої кроки, тож вона не може бути кроком іншої'
+                : 'Напр. «Паспорт» у групі «Збирання»: кроки групи робить одна людина за раз, у кожного своя норма'
+            }
+            placeholder="Самостійна операція"
+            clearable
+            disabled={isGroup}
+            data={groups}
+            value={form.values.parentId != null && form.values.parentId !== 0 ? String(form.values.parentId) : null}
+            onChange={(value) => form.setFieldValue('parentId', value ? Number(value) : null)}
           />
           <Switch label="Активна" {...form.getInputProps('active', { type: 'checkbox' })} />
           <Group justify="flex-end" mt="sm">

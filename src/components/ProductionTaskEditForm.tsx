@@ -3,14 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, Textarea } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import dayjs from 'dayjs';
-import { adminApi, keys, productionTasksApi } from '../api/endpoints';
+import { adminApi, keys, operationsApi, productionTasksApi, productsApi } from '../api/endpoints';
 import type { ProductionTask } from '../api/types';
 import { toIsoDate } from '../lib/format';
+import { chosenStepIds, type ChainOperation } from '../lib/operationChain';
+import { OperationChainEditor } from './OperationChainEditor';
 import { useAction } from '../lib/mutations';
 
 /**
  * Edits a started production task. The comment is copied to every unfinished box, so workers
- * see it on each one; the quantity can only grow (new boxes); product and operations stay.
+ * see it on each one; the quantity can only grow (new boxes). Operations can be added, removed
+ * and reordered, except those boxes already went through; the product stays.
  */
 export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask; onClose: () => void }) {
   const rework = task.orderRequestId != null;
@@ -19,6 +22,23 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
   const [clientId, setClientId] = useState<string | null>(task.clientId != null ? String(task.clientId) : null);
   const [quantity, setQuantity] = useState<number | ''>(task.quantity);
   const [comment, setComment] = useState(task.comment ?? '');
+  const allOperations = useQuery({ queryKey: [...keys.operations, 'active'], queryFn: () => operationsApi.list(true) });
+  const products = useQuery({ queryKey: keys.products, queryFn: productsApi.list });
+  const [chosen, setChosen] = useState<ChainOperation[]>(task.operations);
+  // Steps of the task's groups it did not choose start unticked; once the admin ticks, theirs wins.
+  const [touchedSteps, setSkippedSteps] = useState<number[] | null>(null);
+  const skippedSteps =
+    touchedSteps ??
+    (allOperations.data ?? [])
+      .filter(
+        (step) =>
+          step.parentId != null &&
+          task.operations.some((op) => op.id === step.parentId) &&
+          !(task.steps ?? []).some((chosenStep) => chosenStep.id === step.id),
+      )
+      .map((step) => step.id);
+  const product = (products.data ?? []).find((p) => p.id === task.productId);
+  const locked = task.lockedOperationIds ?? [];
 
   const clientOptions = useMemo(
     () =>
@@ -37,12 +57,14 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
         clientId: clientId ? Number(clientId) : null,
         quantity: Number(quantity) || task.quantity,
         partSize: task.partSize,
-        operationIds: task.operations.map((op) => op.id),
+        operationIds: chosen.map((op) => op.id),
+        stepIds: chosenStepIds(chosen, allOperations.data ?? [], skippedSteps),
         comment: comment.trim() || null,
       }),
     { invalidate: [['plans'], ['production-tasks'], keys.orders], success: 'Завдання збережено' },
   );
   const tooFew = Number(quantity) < task.quantity;
+  const lostLocked = locked.some((id) => !chosen.some((op) => op.id === id));
 
   return (
     <Modal
@@ -54,7 +76,7 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
     >
       <Stack>
         <Text size="sm" c="dimmed">
-          {task.productName} · {task.operations.map((op) => op.name).join(' → ')}
+          {task.productName}
         </Text>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <DateInput
@@ -86,6 +108,24 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
             nothingFoundMessage="Клієнта не знайдено"
           />
         )}
+        <Stack gap={6}>
+          <Text size="sm" fw={500}>
+            Операції
+          </Text>
+          <Text size="xs" c="dimmed">
+            Можна додати, прибрати чи переставити операції. Ті, що коробки вже пройшли чи проходять (із замком), лишаються в тому ж
+            порядку. Коробки, які вже пройшли місце нової операції, її пропустять.
+          </Text>
+          <OperationChainEditor
+            chosen={chosen}
+            onChange={setChosen}
+            suggestions={product?.operations ?? []}
+            allOperations={allOperations.data ?? []}
+            skippedSteps={skippedSteps}
+            onSkippedStepsChange={setSkippedSteps}
+            locked={locked}
+          />
+        </Stack>
         <Textarea
           label="Коментар"
           description="Показується в усіх незавершених коробках цього завдання"
@@ -99,7 +139,7 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
             Скасувати
           </Button>
           <Button
-            disabled={!startDate || tooFew}
+            disabled={!startDate || tooFew || chosen.length === 0 || lostLocked}
             loading={save.pending}
             onClick={() =>
               save
