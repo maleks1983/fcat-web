@@ -7,8 +7,8 @@ import { boardsApi, keys } from '../api/endpoints';
 import type { FlashedSummary } from '../api/types';
 import { formatNumber } from '../lib/format';
 
-/** Boards flashed today, by firmware; a firmware opens the list of its boxes. */
-export function FlashedToday() {
+/** Boards flashed today, by firmware; a firmware opens the list of its boxes (links: a box opens its page). */
+export function FlashedToday({ links = true }: { links?: boolean }) {
   const summary = useQuery({ queryKey: keys.boxes('today-summary'), queryFn: boardsApi.todaySummary });
   const [open, setOpen] = useState<FlashedSummary | null>(null);
 
@@ -54,7 +54,11 @@ export function FlashedToday() {
             </Text>
           )}
           {(open?.boxes ?? []).map((box) => (
-            <UnstyledButton key={box.id} component={Link} to={`/box/${box.id}`} onClick={() => setOpen(null)}>
+            <UnstyledButton
+              key={box.id}
+              {...((links ? { component: Link, to: `/box/${box.id}` } : { style: { cursor: 'default' } }) as object)}
+              onClick={() => setOpen(null)}
+            >
               <Paper withBorder radius="md" p="sm" className="hoverable">
                 <Group justify="space-between" wrap="nowrap" gap="sm">
                   <Group gap="sm" wrap="nowrap" miw={0}>

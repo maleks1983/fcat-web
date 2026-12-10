@@ -17,6 +17,8 @@ export interface AuthValue {
   isAdmin: boolean;
   /** Opens the administration section; a super admin is also an admin. */
   isSuperAdmin: boolean;
+  /** Watches the production overview on the home page, read-only (an admin already sees it). */
+  isManager: boolean;
   /** Takes tasks and works shifts (any production role; ADMIN alone is not one). */
   isWorker: boolean;
 }

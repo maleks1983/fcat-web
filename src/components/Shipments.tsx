@@ -5,8 +5,8 @@ import { Link } from 'react-router';
 import { keys, ordersApi } from '../api/endpoints';
 import { OrderStatusBadge } from './common';
 
-/** Customer parcels whose rework is done and that must be sent back, with their boxes. */
-export function Shipments({ includeInProgress = false }: { includeInProgress?: boolean }) {
+/** Customer parcels whose rework is done and that must be sent back, with their boxes (links: open them). */
+export function Shipments({ includeInProgress = false, links = true }: { includeInProgress?: boolean; links?: boolean }) {
   const reworks = useQuery({ queryKey: keys.reworks, queryFn: ordersApi.homeReworks });
 
   if (reworks.isLoading) return <Skeleton height={90} radius="lg" />;
@@ -40,13 +40,12 @@ export function Shipments({ includeInProgress = false }: { includeInProgress?: b
                   {item.boxIds.map((boxId) => (
                     <Badge
                       key={boxId}
-                      component={Link}
-                      to={`/box/${boxId}`}
+                      {...((links ? { component: Link, to: `/box/${boxId}` } : {}) as object)}
                       variant="outline"
                       color="gray"
                       tt="none"
                       leftSection={<IconBox size={11} />}
-                      style={{ cursor: 'pointer' }}
+                      style={{ cursor: links ? 'pointer' : undefined }}
                     >
                       {boxId}
                     </Badge>
@@ -56,15 +55,17 @@ export function Shipments({ includeInProgress = false }: { includeInProgress?: b
             </Stack>
             <Stack gap={6} align="flex-end">
               <OrderStatusBadge status={item.status} active={item.activeOperationStatus} />
-              <Button
-                component={Link}
-                to={`/orders?open=${item.id}`}
-                size="compact-xs"
-                variant="light"
-                rightSection={<IconArrowRight size={12} />}
-              >
-                Відкрити
-              </Button>
+              {links && (
+                <Button
+                  component={Link}
+                  to={`/orders?open=${item.id}`}
+                  size="compact-xs"
+                  variant="light"
+                  rightSection={<IconArrowRight size={12} />}
+                >
+                  Відкрити
+                </Button>
+              )}
             </Stack>
           </Group>
         </Paper>

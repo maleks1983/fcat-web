@@ -7,7 +7,8 @@ export type UserRole =
   | 'FLASHER'
   | 'TESTER'
   | 'WAREHOUSE_KEEPER'
-  | 'CASE_PRINTER';
+  | 'CASE_PRINTER'
+  | 'MANAGER';
 
 export type OrderStatus =
   | 'IN_PROGRESS'

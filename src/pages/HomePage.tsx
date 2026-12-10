@@ -78,11 +78,14 @@ function Greeting({ subtitle }: { subtitle?: string }) {
 }
 
 export default function HomePage() {
-  const { isAdmin, isWorker } = useAuth();
+  const { isAdmin, isManager, isWorker } = useAuth();
+  // The manager sees the same overview as the admin, but only to look at: no links to other pages.
+  const overview = isAdmin || isManager;
+  const readOnly = !isAdmin;
   const [view, setView] = useLocalStorage<'admin' | 'worker'>({ key: 'fcat.home-view', defaultValue: 'admin' });
 
   // Someone who is both admin and worker chooses which home to see.
-  if (isAdmin && isWorker) {
+  if (overview && isWorker) {
     return (
       <Stack gap="lg">
         <SegmentedControl
@@ -94,11 +97,11 @@ export default function HomePage() {
           ]}
           style={{ alignSelf: 'flex-start' }}
         />
-        {view === 'admin' ? <AdminHome /> : <WorkerHome />}
+        {view === 'admin' ? <AdminHome readOnly={readOnly} /> : <WorkerHome />}
       </Stack>
     );
   }
-  return isAdmin ? <AdminHome /> : <WorkerHome />;
+  return overview ? <AdminHome readOnly={readOnly} /> : <WorkerHome />;
 }
 
 /* ───────────────────────────── worker ───────────────────────────── */
@@ -355,7 +358,8 @@ function DayPlanSection({
   empty,
 }: {
   title: string;
-  to: string;
+  /** The full tasks page; absent → no links, and every group is shown here. */
+  to?: string;
   plans: DatePlan[];
   tasks?: ProductionTask[];
   /** What a group is called in the counter: «завдань», «посилок». */
@@ -376,15 +380,17 @@ function DayPlanSection({
       title={title}
       count={loading ? undefined : `${countGroups(plans)} ${unit}`}
       action={
-        <Button component={Link} to={to} variant="subtle" size="xs" rightSection={<IconArrowRight size={14} />}>
-          Усі завдання
-        </Button>
+        to && (
+          <Button component={Link} to={to} variant="subtle" size="xs" rightSection={<IconArrowRight size={14} />}>
+            Усі завдання
+          </Button>
+        )
       }
     >
       {loading ? (
         <Skeleton height={160} radius="lg" />
       ) : plans.length ? (
-        <PlanOverview plans={plans} day={day} tasks={tasks} boxes={boxes.data} limit={HOME_GROUPS} moreLink={to} />
+        <PlanOverview plans={plans} day={day} tasks={tasks} boxes={boxes.data} limit={to ? HOME_GROUPS : undefined} moreLink={to} />
       ) : (
         <EmptyState icon={<IconCalendarCheck size={32} stroke={1.4} color="var(--mantine-color-dimmed)" />} text={empty} />
       )}
@@ -392,7 +398,9 @@ function DayPlanSection({
   );
 }
 
-function AdminHome() {
+/** The production overview: the admin's home, and the manager's (readOnly: nothing leads elsewhere). */
+function AdminHome({ readOnly = false }: { readOnly?: boolean }) {
+  const link = (path: string) => (readOnly ? undefined : path);
   const date = today();
   // Every task of the day in any state (the worker queue ?date= hides taken ones).
   const plans = useQuery({ queryKey: keys.plans('day', date), queryFn: () => plansApi.list({ day: date }) });
@@ -431,7 +439,7 @@ function AdminHome() {
         <StatCard label="В роботі" value={plans.isLoading ? '…' : inWork} hint={`коробок · очікує ${waiting} · готово ${done}`} icon={<IconPlayerPlay size={24} />} color="slate" />
         <StatCard
           label="Прошито плат"
-          to="/production/work"
+          to={link('/production/work')}
           value={summary.isLoading ? '…' : formatNumber(flashed)}
           hint="за сьогодні"
           icon={<IconCpu size={24} />}
@@ -439,7 +447,7 @@ function AdminHome() {
         />
         <StatCard
           label="На зміні"
-          to="/work-log"
+          to={link('/work-log')}
           value={shifts.isLoading ? '…' : shifts.data?.length ?? 0}
           hint="працівників"
           icon={<IconUsersGroup size={24} />}
@@ -447,7 +455,7 @@ function AdminHome() {
         />
         <StatCard
           label="До відправки"
-          to="/warehouse"
+          to={link('/warehouse')}
           value={reworks.isLoading ? '…' : toShip}
           hint="посилок"
           icon={<IconTruck size={24} />}
@@ -460,7 +468,7 @@ function AdminHome() {
           <Stack gap="lg">
             <DayPlanSection
               title="Продакшн: завдання на сьогодні"
-              to="/production/plans"
+              to={link('/production/plans')}
               plans={production}
               tasks={tasks.data}
               unit="завд."
@@ -470,7 +478,7 @@ function AdminHome() {
             />
             <DayPlanSection
               title="Переробка: завдання на сьогодні"
-              to="/customization/plans"
+              to={link('/customization/plans')}
               plans={rework}
               tasks={tasks.data}
               unit="посил."
@@ -485,13 +493,13 @@ function AdminHome() {
           <Stack gap="lg">
             <OnShiftCard shifts={shifts.data} loading={shifts.isLoading} plans={list} />
 
-            <FlashedToday />
+            <FlashedToday links={!readOnly} />
 
             <Card withBorder padding="md">
               <Title order={5} mb="sm">
                 Очікують відправки
               </Title>
-              <Shipments />
+              <Shipments links={!readOnly} />
             </Card>
           </Stack>
         </Grid.Col>

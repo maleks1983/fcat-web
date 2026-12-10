@@ -68,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole: (...wanted) => wanted.some((role) => roles.has(role)),
       isAdmin: roles.has('ADMIN'),
       isSuperAdmin: roles.has('SUPER_ADMIN'),
+      isManager: roles.has('MANAGER') && !roles.has('ADMIN'),
       isWorker: WORKER_ROLES.some((role) => roles.has(role)),
     };
   }, [user, login, logout]);
