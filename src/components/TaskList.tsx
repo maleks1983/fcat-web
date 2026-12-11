@@ -15,6 +15,8 @@ import { IconBox, IconPlayerPlay, IconSearch, IconTruckDelivery } from '@tabler/
 import { plansApi, keys } from '../api/endpoints';
 import type { DatePlan } from '../api/types';
 import { WorkBadge } from './common';
+import { byUrgency } from '../lib/priority';
+import { DueBadge, PriorityBadge } from './Deadline';
 import { Comment } from './Comment';
 import { WORK_LABELS, workLabel } from '../lib/labels';
 import { matchesSearch } from '../lib/format';
@@ -48,7 +50,9 @@ export function TaskList({ plans, canTake }: { plans: DatePlan[]; canTake: boole
         .filter((plan) => work === 'all' || plan.status === work)
         .filter((plan) =>
           matchesSearch(search, plan.productName, plan.trackingNumberIn, plan.boxId, plan.comment, workLabel(plan.status)),
-        ),
+        )
+        // Urgent work and the nearest deadline first; otherwise the order stays as it came.
+        .sort(byUrgency),
     [plans, work, search],
   );
 
@@ -153,6 +157,8 @@ function TaskRow({ plan, canTake, range }: { plan: DatePlan; canTake: boolean; r
               {range}
             </Text>
           )}
+          {!plan.completed && <PriorityBadge priority={plan.priority} size="xs" />}
+          <DueBadge dueDate={plan.dueDate} done={Boolean(plan.completed)} size="xs" />
           {plan.reservedByUserId && (
             <Badge size="sm" color="green" variant="light" tt="none">
               мій резерв

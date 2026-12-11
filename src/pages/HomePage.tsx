@@ -28,8 +28,7 @@ import {
   IconPlayerPlay,
   IconSearch,
   IconTruck,
-  IconUsersGroup,
-} from '@tabler/icons-react';
+  IconUsersGroup, IconAlarm } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { boardsApi, keys, ordersApi, plansApi, productionTasksApi, shiftsApi } from '../api/endpoints';
 import { useAuth } from '../auth/auth';
@@ -37,6 +36,7 @@ import { StatCard } from '../components/common';
 import { EmptyState, Section } from '../components/Section';
 import { PlanOverview } from '../components/PlanOverview';
 import { countGroups } from '../lib/planGroups';
+import { isOverdue } from '../lib/priority';
 import { Shipments } from '../components/Shipments';
 import { FlashedToday } from '../components/FlashedToday';
 import { ShiftCard } from '../components/ShiftCard';
@@ -427,6 +427,8 @@ function AdminHome({ readOnly = false }: { readOnly?: boolean }) {
   const done = list.filter((p) => p.completed).length;
   const flashed = (summary.data ?? []).reduce((sum, row) => sum + Number(row.quantity), 0);
   const toShip = (reworks.data ?? []).filter((r) => r.status === 'AWAITING_SHIPMENT').length;
+  // Tasks and parcels with work left whose deadline has passed.
+  const overdue = countGroups(list.filter((p) => !p.completed && isOverdue(p.dueDate)));
 
   return (
     <Stack gap="lg">
@@ -434,7 +436,7 @@ function AdminHome({ readOnly = false }: { readOnly?: boolean }) {
         <Greeting subtitle="огляд виробництва" />
       </Group>
 
-      <SimpleGrid cols={{ base: 2, md: 3, xl: 5 }}>
+      <SimpleGrid cols={{ base: 2, md: 3, xl: 6 }}>
         <StatCard
           label="Завдань сьогодні"
           value={plans.isLoading ? '…' : countGroups(list)}
@@ -457,6 +459,13 @@ function AdminHome({ readOnly = false }: { readOnly?: boolean }) {
           hint="працівників"
           icon={<IconUsersGroup size={24} />}
           color="teal"
+        />
+        <StatCard
+          label="Прострочено"
+          value={plans.isLoading ? '…' : overdue}
+          hint="завдань і посилок"
+          icon={<IconAlarm size={24} />}
+          color={overdue > 0 ? 'red' : 'gray'}
         />
         <StatCard
           label="До відправки"

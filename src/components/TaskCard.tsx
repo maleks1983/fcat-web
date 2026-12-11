@@ -27,6 +27,7 @@ import {
 import { keys, plansApi } from '../api/endpoints';
 import type { DatePlan } from '../api/types';
 import { WorkBadge } from './common';
+import { DueBadge, PriorityBadge } from './Deadline';
 import { Comment } from './Comment';
 import { formatDateTime, formatTime } from '../lib/format';
 import { useAction } from '../lib/mutations';
@@ -72,6 +73,8 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
                 №{plan.trackingNumberIn ?? plan.orderRequestId}
               </Badge>
             )}
+            {!plan.completed && <PriorityBadge priority={plan.priority} />}
+            <DueBadge dueDate={plan.dueDate} done={Boolean(plan.completed)} />
             {byQuantity && (
               <Badge color="gray" variant="outline" tt="none" leftSection={<IconListNumbers size={12} />}>
                 на кількість

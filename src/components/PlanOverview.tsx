@@ -3,12 +3,14 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Accordion, ActionIcon, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { IconChevronDown, IconChevronRight, IconPencil } from '@tabler/icons-react';
-import type { BoxReport, DatePlan, ProductionTask } from '../api/types';
+import type { BoxReport, DatePlan, ProductionTask, Priority } from '../api/types';
 import { keys, ordersApi, productionTasksApi } from '../api/endpoints';
 import { useAction } from '../lib/mutations';
 import { groupKey } from '../lib/planGroups';
 import { RowActions, WorkBadge } from './common';
 import { WORK_COLORS, WORK_LABELS } from '../lib/labels';
+import { byUrgency } from '../lib/priority';
+import { DueBadge, PriorityBadge } from './Deadline';
 import { formatDate, formatDateTime, formatTime } from '../lib/format';
 
 type StateFilter = 'all' | 'waiting' | 'active' | 'done';
@@ -49,6 +51,9 @@ interface Group {
   /** Parcel number (rework) or task number (production). */
   title: string;
   productName: string | null;
+  /** Deadline and priority of the task (or of the parcel). */
+  dueDate: string | null;
+  priority: Priority | null;
   /** Production task header, when the parts belong to one. */
   task: ProductionTask | null;
   items: DatePlan[];
@@ -171,6 +176,9 @@ export function PlanOverview({
             ? `Посилка №${first.trackingNumberIn ?? first.orderRequestId}`
             : `Завдання №${first.productionTaskId ?? first.id}`,
           productName: first.productName,
+          // The task's deadline and priority; boxes of an old parcel without a task carry the parcel's.
+          dueDate: task?.dueDate ?? all.find((p) => p.dueDate)?.dueDate ?? null,
+          priority: task?.priority ?? all.find((p) => p.priority)?.priority ?? null,
           task,
           items,
           all,
@@ -192,8 +200,9 @@ export function PlanOverview({
         };
       })
       .sort((a, b) =>
-        // Groups with work left come first; then by parcel or task number.
+        // Groups with work left come first, the urgent and the nearest deadline on top; then by number.
         Number(a.waitingCount + a.activeCount === 0) - Number(b.waitingCount + b.activeCount === 0) ||
+        byUrgency(a, b) ||
         a.title.localeCompare(b.title, 'uk', { numeric: true }),
       );
   }, [plans, boxes, tasks, filter, orders.data]);
@@ -263,6 +272,8 @@ export function PlanOverview({
                           )}
                         </Group>
                         <Group gap={6}>
+                          <PriorityBadge priority={group.priority} />
+                          <DueBadge dueDate={group.dueDate} done={group.waitingCount + group.activeCount === 0} />
                           {!group.rework && group.boxed > group.total && (
                             <Badge variant="filled" color="red" tt="none" title="Прошивальники запакували більше плат, ніж у завданні">
                               прошито більше на {group.boxed - group.total} шт
@@ -639,6 +650,14 @@ function TaskHeader({
             Початок:
           </Text>{' '}
           {formatDate(task.startDate)} ·{' '}
+          {task.dueDate && (
+            <>
+              <Text span c="dimmed">
+                Термін:
+              </Text>{' '}
+              {formatDate(task.dueDate)} ·{' '}
+            </>
+          )}
           <Text span c="dimmed">
             Замовник:
           </Text>{' '}

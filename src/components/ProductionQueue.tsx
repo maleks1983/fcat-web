@@ -2,13 +2,17 @@ import { useMemo, useState } from 'react';
 import { Badge, Button, Group, Modal, NumberInput, Paper, Progress, Stack, Text } from '@mantine/core';
 import { IconBookmark, IconPlayerPlay } from '@tabler/icons-react';
 import { keys, plansApi } from '../api/endpoints';
-import type { DatePlan } from '../api/types';
+import type { DatePlan, Priority } from '../api/types';
+import { byUrgency } from '../lib/priority';
+import { DueBadge, PriorityBadge } from './Deadline';
 import { useAction } from '../lib/mutations';
 import { TaskList } from './TaskList';
 
 interface TaskGroup {
   taskId: number;
   productName: string | null;
+  dueDate: string | null;
+  priority: Priority | null;
   /** Free boxes at the task's first operation: reserved by quantity, not taken one by one. */
   free: DatePlan[];
   freeQty: number;
@@ -34,7 +38,7 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
       }
       let group = byTask.get(plan.productionTaskId);
       if (!group) {
-        group = { taskId: plan.productionTaskId, productName: plan.productName, free: [], freeQty: 0, firstOperation: null, boxes: [], quantity: [] };
+        group = { taskId: plan.productionTaskId, productName: plan.productName, dueDate: plan.dueDate ?? null, priority: plan.priority ?? null, free: [], freeQty: 0, firstOperation: null, boxes: [], quantity: [] };
         byTask.set(plan.productionTaskId, group);
       }
       if (plan.byQuantity) {
@@ -47,7 +51,7 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
         group.boxes.push(plan);
       }
     }
-    return { groups: [...byTask.values()].sort((a, b) => a.taskId - b.taskId), loose: rest };
+    return { groups: [...byTask.values()].sort((a, b) => byUrgency(a, b) || a.taskId - b.taskId), loose: rest };
   }, [plans]);
 
   const [reserving, setReserving] = useState<TaskGroup | null>(null);
@@ -63,6 +67,8 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
                 {group.productName}
               </Text>
             )}
+            <PriorityBadge priority={group.priority} />
+            <DueBadge dueDate={group.dueDate} />
           </Group>
           {group.quantity.map((plan) => (
             <QuantityTaskRow key={plan.id} plan={plan} />
