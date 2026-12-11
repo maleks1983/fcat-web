@@ -498,6 +498,8 @@ function AdminHome({ readOnly = false }: { readOnly?: boolean }) {
 
         <Grid.Col span={{ base: 12, lg: 4 }}>
           <Stack gap="lg">
+            {!readOnly && <ShiftCard />}
+
             <OnShiftCard shifts={shifts.data} loading={shifts.isLoading} plans={list} />
 
             <FlashedToday links={!readOnly} />

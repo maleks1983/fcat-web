@@ -6,6 +6,7 @@ import { authApi } from '../api/endpoints';
 import { AuthContext, WORKER_ROLES } from './auth';
 import type { AuthValue, CurrentUser } from './auth';
 import type { UserRole } from '../api/types';
+import { useAutoShift } from './useAutoShift';
 
 const USER_KEY = 'fcat.user';
 
@@ -72,6 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isWorker: WORKER_ROLES.some((role) => roles.has(role)),
     };
   }, [user, login, logout]);
+
+  // Everyone but a manager alone works shifts (the server refuses start-my to them).
+  useAutoShift(user?.username, value.isAdmin || value.isWorker);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
