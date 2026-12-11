@@ -602,8 +602,28 @@ export interface AdminRework {
   trackingNumberIn: number | null;
 }
 
+/** A client card as the admin enters it; for a company the names and phone are its contact person. */
+export interface ClientSave {
+  clientType: ClientType;
+  companyName: string;
+  edrpou: string;
+  lastName: string;
+  firstName: string;
+  secondName: string;
+  phone: string;
+  email: string;
+  address: string;
+  note: string;
+}
+
 export interface AdminClient {
   id: number;
+  clientType: ClientType | null;
+  companyName: string | null;
+  edrpou: string | null;
+  email: string | null;
+  address: string | null;
+  note: string | null;
   lastName: string;
   firstName: string;
   secondName: string | null;

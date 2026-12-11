@@ -103,7 +103,7 @@ export const REFERENCE_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
         path: 'clients',
         label: 'Клієнти',
         icon: <IconAddressBook size={20} />,
-        hint: 'Імена й телефони клієнтів; клієнта без замовлень можна видалити',
+        hint: 'Фізичні та юридичні особи: додавання, картка клієнта, видалення без замовлень',
       },
       {
         path: 'products',

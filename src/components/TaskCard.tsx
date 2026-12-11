@@ -30,6 +30,7 @@ import { WorkBadge } from './common';
 import { Comment } from './Comment';
 import { formatDateTime, formatTime } from '../lib/format';
 import { useAction } from '../lib/mutations';
+import { productionBoxIds, useBoxRanges } from '../lib/useBoxRanges';
 
 const PLAN_KEYS = [['plans'], ['journal'], keys.orders];
 
@@ -42,6 +43,8 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
   const byQuantity = Boolean(plan.byQuantity);
   const taskTotal = plan.taskQuantity ?? 0;
   const taskDone = plan.taskDoneQuantity ?? 0;
+  const boxRanges = useBoxRanges(productionBoxIds([plan]));
+  const range = plan.boxId != null ? boxRanges.get(plan.boxId) : undefined;
   // Ticks of the checklist survive a reload until the box is done.
   const [ticked, setTicked] = useLocalStorage<number[]>({ key: `fcat.steps.${plan.id}`, defaultValue: [] });
   const steps = plan.steps ?? [];
@@ -86,6 +89,11 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
               >
                 коробка {plan.boxId}
               </Badge>
+            )}
+            {range && (
+              <Text size="sm" ff="monospace" c="dimmed" title="Діапазон плат у коробці">
+                {range}
+              </Text>
             )}
           </Group>
           <Text fw={700} fz="lg" lh={1.25}>

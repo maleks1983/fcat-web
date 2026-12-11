@@ -4,6 +4,7 @@ import type {
   DbRows,
   DbTable,
   AdminClient,
+  ClientSave,
   AdminPage,
   AdminPerson,
   AdminRecordKind,
@@ -303,6 +304,8 @@ export const boardsApi = {
   boxesOf: (serial: string) => api.get<BoxReport[]>('/api/box-reports', { serial }),
   /** Boxes the flashers packed for these tasks. */
   boxesOfPlans: (datePlanIds: number[]) => api.get<BoxReport[]>('/api/box-reports', { datePlanIds }),
+  /** Serial ranges of production boxes by box id: { "123": "D0000001-D0000050" }. */
+  boxRanges: (boxIds: number[]) => api.get<Record<string, string>>('/api/box-reports/ranges', { boxIds }),
   monthlyExportXlsx: () =>
     downloadFile('/api/device-registrations/monthly-export.xlsx', 'flashed-boards.xlsx'),
 };
@@ -328,6 +331,8 @@ export const adminApi = {
     api.patch<void>(`/api/admin/${kind}/${id}`, { field, value }),
   remove: (kind: AdminRecordKind | 'clients', id: number) => api.delete(`/api/admin/${kind}/${id}`),
   clients: () => api.get<AdminClient[]>('/api/admin/clients'),
+  createClient: (dto: ClientSave) => api.post<AdminClient>('/api/admin/clients', dto),
+  saveClient: (id: number, dto: ClientSave) => api.put<void>(`/api/admin/clients/${id}`, dto),
   people: () => api.get<AdminPerson[]>('/api/admin/people'),
   /** Adds a work journal row by hand (it replaces the automatic one of that day). */
   addJournal: (row: { date: string; userId: string; operationId: number; quantity: number; note: string }) =>

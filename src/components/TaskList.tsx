@@ -19,6 +19,7 @@ import { Comment } from './Comment';
 import { WORK_LABELS, workLabel } from '../lib/labels';
 import { matchesSearch } from '../lib/format';
 import { useAction } from '../lib/mutations';
+import { productionBoxIds, useBoxRanges } from '../lib/useBoxRanges';
 import classes from './TaskList.module.css';
 
 const PAGE = 10;
@@ -52,6 +53,7 @@ export function TaskList({ plans, canTake }: { plans: DatePlan[]; canTake: boole
   );
 
   const visible = filtered.slice(0, limit);
+  const ranges = useBoxRanges(useMemo(() => productionBoxIds(plans), [plans]));
 
   return (
     <Stack gap="sm">
@@ -101,7 +103,7 @@ export function TaskList({ plans, canTake }: { plans: DatePlan[]; canTake: boole
             Нічого не знайдено
           </Text>
         ) : (
-          visible.map((plan) => <TaskRow key={plan.id} plan={plan} canTake={canTake} />)
+          visible.map((plan) => <TaskRow key={plan.id} plan={plan} canTake={canTake} range={plan.boxId != null ? ranges.get(plan.boxId) : undefined} />)
         )}
       </Paper>
 
@@ -119,7 +121,7 @@ function indexOf(status: string): number {
   return index < 0 ? 99 : index;
 }
 
-function TaskRow({ plan, canTake }: { plan: DatePlan; canTake: boolean }) {
+function TaskRow({ plan, canTake, range }: { plan: DatePlan; canTake: boolean; range?: string }) {
   const start = useAction((id: number) => plansApi.start(id), {
     invalidate: [['plans'], ['journal'], keys.orders],
     success: 'Завдання взято в роботу',
@@ -145,6 +147,11 @@ function TaskRow({ plan, canTake }: { plan: DatePlan; canTake: boolean }) {
             <Badge size="sm" color="gray" variant="outline" tt="none" leftSection={<IconBox size={11} />}>
               {plan.boxId}
             </Badge>
+          )}
+          {range && (
+            <Text size="xs" ff="monospace" c="dimmed" title="Діапазон плат у коробці">
+              {range}
+            </Text>
           )}
           {plan.reservedByUserId && (
             <Badge size="sm" color="green" variant="light" tt="none">
