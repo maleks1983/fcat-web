@@ -63,7 +63,9 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
       }),
     { invalidate: [['plans'], ['production-tasks'], keys.orders], success: 'Завдання збережено' },
   );
-  const tooFew = Number(quantity) < task.quantity;
+  // A task by quantity may also shrink: it is done once the reports reach the new quantity.
+  const byQuantity = Boolean(task.byQuantity);
+  const tooFew = !byQuantity && Number(quantity) < task.quantity;
   const lostLocked = locked.some((id) => !chosen.some((op) => op.id === id));
 
   return (
@@ -88,12 +90,18 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
           />
           <NumberInput
             label="Кількість"
-            min={task.quantity}
+            min={byQuantity ? 1 : task.quantity}
             allowDecimal={false}
             disabled={rework}
             value={quantity}
             onChange={(value) => setQuantity(typeof value === 'number' ? value : '')}
-            description={rework ? 'Як у посилці' : 'Можна лише збільшити: додадуться нові коробки'}
+            description={
+              rework
+                ? 'Як у посилці'
+                : byQuantity
+                  ? `Зроблено ${task.doneQuantity ?? 0} шт; якщо вказати не більше, завдання закриється`
+                  : 'Можна лише збільшити: додадуться нові коробки'
+            }
             error={tooFew ? `Не менше ${task.quantity}` : undefined}
           />
         </SimpleGrid>
@@ -112,10 +120,17 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
           <Text size="sm" fw={500}>
             Операції
           </Text>
+          {byQuantity ? (
+            <Text size="xs" c="dimmed">
+              Операції рахуються окремо. Нова операція відкриється на всю кількість; прибрати можна ту, яку ще ніхто не
+              розпочинав (із замком лишаються).
+            </Text>
+          ) : (
           <Text size="xs" c="dimmed">
             Можна додати, прибрати чи переставити операції. Ті, що коробки вже пройшли чи проходять (із замком), лишаються в тому ж
             порядку. Коробки, які вже пройшли місце нової операції, її пропустять.
           </Text>
+          )}
           <OperationChainEditor
             chosen={chosen}
             onChange={setChosen}
@@ -128,7 +143,7 @@ export function ProductionTaskEditForm({ task, onClose }: { task: ProductionTask
         </Stack>
         <Textarea
           label="Коментар"
-          description="Показується в усіх незавершених коробках цього завдання"
+          description={byQuantity ? 'Бачать усі, хто працює над завданням' : 'Показується в усіх незавершених коробках цього завдання'}
           autosize
           minRows={2}
           value={comment}

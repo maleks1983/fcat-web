@@ -227,6 +227,14 @@ export interface DatePlan {
   steps?: { id: number; name: string }[] | null;
   completed: boolean | null;
   completedAt: string | null;
+  /**
+   * Part of a task by quantity: the waiting row is what is left (everyone starts from it), a
+   * started row is one worker's work, a done row is one report of theirs.
+   */
+  byQuantity?: boolean | null;
+  /** Task by quantity: its whole quantity and what the workers have reported so far. */
+  taskQuantity?: number | null;
+  taskDoneQuantity?: number | null;
 }
 
 /** What the admin starts in «Основне виробництво → Завдання»; it is split into parts (day tasks). */
@@ -249,6 +257,12 @@ export interface ProductionTask {
   /** Operations boxes already took or did: they stay, in the same order. */
   lockedOperationIds?: number[];
   createdAt: string;
+  /** A task by quantity: one operation, no boxes; workers report what they made. */
+  byQuantity?: boolean;
+  /** Task by quantity: made through every operation (the slowest operation's reports). */
+  doneQuantity?: number | null;
+  /** Task by quantity: what the workers reported at each operation (they count apart). */
+  operationsDone?: { operationId: number; done: number }[] | null;
 }
 
 export interface ProductionTaskSave {
@@ -265,6 +279,8 @@ export interface ProductionTaskSave {
   /** Steps of the chosen group operations (e.g. passport, instruction for «Збирання»). */
   stepIds?: number[];
   comment: string | null;
+  /** A task by quantity: one operation, no boxes, workers report what they made. */
+  byQuantity?: boolean;
 }
 
 export interface DatePlanSave {
@@ -658,4 +674,116 @@ export interface FlashingWork {
   /** PRODUCTION, REWORK or TEST. */
   registrationType: string;
   boards: number;
+}
+
+/* ───────────── warehouse (/api/warehouse) ───────────── */
+
+/** PRODUCT: a product of the catalog (made automatically); COMPONENT: added by the warehouse. */
+export type StockItemKind = 'PRODUCT' | 'COMPONENT';
+/** PRODUCTION: output of products, their components by specification go out. */
+export type StockDocumentType = 'RECEIPT' | 'SHIPMENT' | 'INVENTORY' | 'PRODUCTION';
+export type StockDocumentStatus = 'DRAFT' | 'POSTED';
+
+export interface StockItem {
+  id: number;
+  kind: StockItemKind;
+  productId: number | null;
+  name: string;
+  article: string | null;
+  unit: string;
+  minQuantity: number | null;
+  archived: boolean;
+  comment: string | null;
+  /** Specification: what one unit is made of. */
+  components: StockComponent[];
+}
+
+export interface StockComponent {
+  componentId: number;
+  name: string;
+  unit: string;
+  /** Per one unit of the item. */
+  quantity: number;
+}
+
+/** Fields to change; a product's name comes from the catalog. */
+export interface StockItemSave {
+  name?: string | null;
+  article?: string | null;
+  unit?: string | null;
+  minQuantity?: number | null;
+  archived?: boolean | null;
+  comment?: string | null;
+}
+
+export interface StockBalance {
+  itemId: number;
+  kind: StockItemKind;
+  productId: number | null;
+  name: string;
+  article: string | null;
+  unit: string;
+  minQuantity: number | null;
+  archived: boolean;
+  quantity: number;
+}
+
+export interface StockDocumentLine {
+  itemId: number;
+  itemName: string;
+  itemKind: StockItemKind;
+  unit: string;
+  /** Stock count: the counted quantity. */
+  quantity: number;
+  /** Stock count, once posted: what the books said. */
+  bookQuantity: number | null;
+  difference: number | null;
+  /** Production output: a component used up by the specification (goes out). */
+  consumed: boolean;
+}
+
+export interface StockDocument {
+  id: number;
+  type: StockDocumentType;
+  number: string;
+  status: StockDocumentStatus;
+  docDate: string;
+  counterparty: string | null;
+  comment: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  postedBy: string | null;
+  postedAt: string | null;
+  /** Output booked automatically from this production task. */
+  productionTaskId: number | null;
+  lineCount: number;
+  /** Only when one document is read. */
+  lines: StockDocumentLine[] | null;
+}
+
+export interface StockDocumentSave {
+  type: StockDocumentType;
+  docDate: string | null;
+  counterparty: string | null;
+  comment: string | null;
+  lines: { itemId: number; quantity: number }[];
+}
+
+export interface StockMovementRow {
+  date: string;
+  documentId: number;
+  number: string;
+  type: StockDocumentType;
+  counterparty: string | null;
+  quantity: number;
+  balance: number;
+}
+
+export interface StockItemCard {
+  item: StockItem;
+  from: string;
+  to: string;
+  opening: number;
+  closing: number;
+  rows: StockMovementRow[];
 }
