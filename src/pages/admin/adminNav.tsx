@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { UserRole } from '../../api/types';
 import {
   IconAddressBook,
+  IconAlertTriangle,
   IconBox,
   IconCalendarEvent,
   IconChartBar,
@@ -114,6 +115,12 @@ export const REFERENCE_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
       { path: 'operations', label: 'Операції', icon: <IconListCheck size={20} />, hint: 'Операції та нормативи часу' },
       { path: 'firmware', label: 'Прошивки', icon: <IconCpu size={20} />, hint: 'Файли прошивок і їхні налаштування' },
       { path: 'board-types', label: 'Типи плат', icon: <IconCircuitBattery size={20} />, hint: 'Типи плат і поля для парсингу тестових даних' },
+      {
+        path: 'defect-reasons',
+        label: 'Причини браку',
+        icon: <IconAlertTriangle size={20} />,
+        hint: 'Що обирає працівник, коли позначає брак, і що вказують для заміни плати',
+      },
     ],
   },
   {

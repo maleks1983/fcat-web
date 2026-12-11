@@ -23,12 +23,14 @@ import {
   IconListNumbers,
   IconPlayerPlay,
   IconTruckDelivery,
+  IconAlertTriangle,
 } from '@tabler/icons-react';
 import { keys, plansApi } from '../api/endpoints';
 import type { DatePlan } from '../api/types';
 import { WorkBadge } from './common';
 import { DueBadge, PriorityBadge } from './Deadline';
 import { Comment } from './Comment';
+import { DefectModal } from './DefectModal';
 import { formatDateTime, formatTime } from '../lib/format';
 import { useAction } from '../lib/mutations';
 import { productionBoxIds, useBoxRanges } from '../lib/useBoxRanges';
@@ -39,6 +41,7 @@ const PLAN_KEYS = [['plans'], ['journal'], keys.orders];
 export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | 'active' | 'done' }) {
   const [completing, setCompleting] = useState(false);
   const [splitting, setSplitting] = useState(false);
+  const [marking, setMarking] = useState(false);
   // Task by quantity: report what was made and go on (false) or finish (true).
   const [reporting, setReporting] = useState<boolean | null>(null);
   const byQuantity = Boolean(plan.byQuantity);
@@ -222,6 +225,20 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
         </Group>
       )}
 
+      {mode !== 'available' && (
+        <Button
+          fullWidth
+          mt="xs"
+          size="xs"
+          variant="subtle"
+          color="red"
+          leftSection={<IconAlertTriangle size={14} />}
+          onClick={() => setMarking(true)}
+        >
+          Позначити брак
+        </Button>
+      )}
+      {marking && <DefectModal plan={plan} onClose={() => setMarking(false)} />}
       {completing && (
         <CompleteModal
           plan={plan}
