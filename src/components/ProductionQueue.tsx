@@ -27,7 +27,7 @@ interface TaskGroup {
  * The worker's production queue, by task. At the task's first operation the worker does not
  * see separate boxes: they reserve as many boards as they will do, and those boxes become theirs.
  */
-export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
+export function ProductionQueue({ plans, rangePlans = plans }: { plans: DatePlan[]; rangePlans?: DatePlan[] }) {
   const { groups, loose } = useMemo(() => {
     const byTask = new Map<number, TaskGroup>();
     const rest: DatePlan[] = [];
@@ -97,10 +97,10 @@ export function ProductionQueue({ plans }: { plans: DatePlan[] }) {
               </Group>
             </Paper>
           )}
-          {group.boxes.length > 0 && <TaskList plans={group.boxes} canTake />}
+          {group.boxes.length > 0 && <TaskList plans={group.boxes} canTake rangePlans={rangePlans} />}
         </Stack>
       ))}
-      {loose.length > 0 && <TaskList plans={loose} canTake />}
+      {loose.length > 0 && <TaskList plans={loose} canTake rangePlans={rangePlans} />}
       {reserving && <ReserveModal group={reserving} onClose={() => setReserving(null)} />}
     </Stack>
   );

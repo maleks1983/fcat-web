@@ -21,7 +21,7 @@ import { Comment } from './Comment';
 import { WORK_LABELS, workLabel } from '../lib/labels';
 import { matchesSearch } from '../lib/format';
 import { useAction } from '../lib/mutations';
-import { productionBoxIds, rangeMatches, useBoxRanges } from '../lib/useBoxRanges';
+import { rangeMatches, useBoxRanges } from '../lib/useBoxRanges';
 import classes from './TaskList.module.css';
 
 const PAGE = 10;
@@ -31,7 +31,7 @@ const WORK_ORDER = Object.keys(WORK_LABELS);
  * Tasks a worker can take, as compact rows: filter by kind of work, search, and "show more",
  * so that 20 or 100 tasks stay a short, scannable list instead of a wall of cards.
  */
-export function TaskList({ plans, canTake }: { plans: DatePlan[]; canTake: boolean }) {
+export function TaskList({ plans, canTake, rangePlans = plans }: { plans: DatePlan[]; canTake: boolean; rangePlans?: DatePlan[] }) {
   const [work, setWork] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE);
@@ -44,7 +44,7 @@ export function TaskList({ plans, canTake }: { plans: DatePlan[]; canTake: boole
     );
   }, [plans]);
 
-  const ranges = useBoxRanges(useMemo(() => productionBoxIds(plans), [plans]));
+  const ranges = useBoxRanges(rangePlans);
 
   const filtered = useMemo(
     () =>
@@ -172,8 +172,8 @@ function TaskRow({ plan, canTake, range }: { plan: DatePlan; canTake: boolean; r
           {plan.productName ?? 'Без продукту'}
         </Text>
         {range && (
-          <Text fz="lg" fw={700} ff="monospace" lh={1.3} title="Діапазон плат у коробці">
-            {range}
+          <Text fz="sm" fw={600} lh={1.3} title="Діапазон плат у коробці">
+            Діапазон: <Text span ff="monospace" fw={700}>{range}</Text>
           </Text>
         )}
         {plan.comment && (

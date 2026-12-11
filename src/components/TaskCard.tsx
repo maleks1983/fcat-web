@@ -33,7 +33,7 @@ import { Comment } from './Comment';
 import { DefectModal } from './DefectModal';
 import { formatDateTime, formatTime } from '../lib/format';
 import { useAction } from '../lib/mutations';
-import { productionBoxIds, useBoxRanges } from '../lib/useBoxRanges';
+import { useBoxRanges } from '../lib/useBoxRanges';
 
 const PLAN_KEYS = [['plans'], ['journal'], keys.orders];
 
@@ -47,7 +47,7 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
   const byQuantity = Boolean(plan.byQuantity);
   const taskTotal = plan.taskQuantity ?? 0;
   const taskDone = plan.taskDoneQuantity ?? 0;
-  const boxRanges = useBoxRanges(productionBoxIds([plan]));
+  const boxRanges = useBoxRanges([plan]);
   const range = plan.boxId != null ? boxRanges.get(plan.boxId) : undefined;
   // Ticks of the checklist survive a reload until the box is done.
   const [ticked, setTicked] = useLocalStorage<number[]>({ key: `fcat.steps.${plan.id}`, defaultValue: [] });
@@ -101,8 +101,8 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
             {plan.productName ?? 'Без продукту'}
           </Text>
           {range && (
-            <Text fz="xl" fw={700} ff="monospace" lh={1.25} title="Діапазон плат у коробці">
-              {range}
+            <Text fz="sm" fw={600} lh={1.25} title="Діапазон плат у коробці">
+              Діапазон: <Text span ff="monospace" fw={700}>{range}</Text>
             </Text>
           )}
         </Stack>

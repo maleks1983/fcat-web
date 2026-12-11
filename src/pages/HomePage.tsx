@@ -112,6 +112,7 @@ function WorkerHome() {
   const date = today();
 
   const todayPlans = useQuery({ queryKey: keys.plans('date', date), queryFn: () => plansApi.list({ date }) });
+  const dayPlans = useQuery({ queryKey: keys.plans('day', date), queryFn: () => plansApi.list({ day: date }) });
   const myActive = useQuery({ queryKey: keys.plans('my-active'), queryFn: plansApi.myActive });
   const myDone = useQuery({ queryKey: keys.plans('my-completed', date), queryFn: () => plansApi.myCompleted(date) });
 
@@ -186,7 +187,7 @@ function WorkerHome() {
         <>
           {availableProduction.length > 0 && (
             <Section kind="production" collapseKey="home.worker.production" title="Основне виробництво: доступні завдання" count={availableProduction.length}>
-              <ProductionQueue plans={availableProduction} />
+              <ProductionQueue plans={availableProduction} rangePlans={dayPlans.data} />
             </Section>
           )}
           {availableRework.length > 0 && (

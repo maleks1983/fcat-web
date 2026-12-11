@@ -14,11 +14,33 @@ export function productionBoxIds(plans: DatePlan[]): number[] {
  * The serial ranges of production boxes, from the flashers' box reports: box id → "D0000001-D0000050".
  * A box has no range until its boards are flashed and packed.
  */
-export function useBoxRanges(boxIds: number[]): Map<number, string> {
+export function useBoxRanges(plans: DatePlan[]): Map<number, string> {
+  const boxIds = useMemo(() => productionBoxIds(plans), [plans]);
+  const datePlanIds = useMemo(
+    () => [...new Set(plans.filter((plan) => !plan.rework && plan.boxId != null).map((plan) => plan.id))].sort((a, b) => a - b),
+    [plans],
+  );
   const ranges = useQuery({
-    queryKey: keys.boxes('ranges', boxIds),
-    queryFn: () => boardsApi.boxRanges(boxIds),
-    enabled: boxIds.length > 0,
+    queryKey: keys.boxes('ranges', boxIds, datePlanIds),
+    queryFn: async () => {
+      const [byBox, reports] = await Promise.all([
+        boxIds.length ? boardsApi.boxRanges(boxIds) : Promise.resolve({} as Record<string, string>),
+        datePlanIds.length ? boardsApi.boxesOfPlans(datePlanIds) : Promise.resolve([]),
+      ]);
+      const result = new Map<number, string>(Object.entries(byBox).map(([id, text]) => [Number(id), text]));
+      for (const report of reports) {
+        if (!report.serialNumbersText) continue;
+        const plan = plans.find((item) => item.id === report.datePlanId && item.boxId != null);
+        if (plan) result.set(plan.boxId!, report.serialNumbersText);
+        // Some backend versions return the production box number instead of
+        // datePlanId for a report. Keep the direct box mapping as a fallback.
+        if (report.boxNumber != null && !result.has(report.boxNumber)) {
+          result.set(report.boxNumber, report.serialNumbersText);
+        }
+      }
+      return result;
+    },
+    enabled: boxIds.length > 0 || datePlanIds.length > 0,
     staleTime: 60_000,
   });
   return useMemo(
