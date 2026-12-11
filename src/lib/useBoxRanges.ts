@@ -23,8 +23,13 @@ export function useBoxRanges(plans: DatePlan[]): Map<number, string> {
   const ranges = useQuery({
     queryKey: keys.boxes('ranges', boxIds, datePlanIds),
     queryFn: async () => {
+      // Older backends do not have /box-reports/ranges yet. A missing optional
+      // endpoint must not discard the reports lookup, which can still map a
+      // completed flashing plan to the current operation through its box id.
       const [byBox, reports] = await Promise.all([
-        boxIds.length ? boardsApi.boxRanges(boxIds) : Promise.resolve({} as Record<string, string>),
+        boxIds.length
+          ? boardsApi.boxRanges(boxIds).catch(() => ({} as Record<string, string>))
+          : Promise.resolve({} as Record<string, string>),
         datePlanIds.length ? boardsApi.boxesOfPlans(datePlanIds) : Promise.resolve([]),
       ]);
       const result = new Map<number, string>(Object.entries(byBox).map(([id, text]) => [Number(id), text]));
@@ -43,10 +48,7 @@ export function useBoxRanges(plans: DatePlan[]): Map<number, string> {
     enabled: boxIds.length > 0 || datePlanIds.length > 0,
     staleTime: 60_000,
   });
-  return useMemo(
-    () => new Map(Object.entries(ranges.data ?? {}).map(([id, text]) => [Number(id), text])),
-    [ranges.data],
-  );
+  return useMemo(() => ranges.data ?? new Map<number, string>(), [ranges.data]);
 }
 
 const SERIAL = /^([a-zа-яіїєґ]*)(\d+)$/i;

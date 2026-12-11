@@ -152,7 +152,7 @@ function TaskRow({ plan, canTake, range }: { plan: DatePlan; canTake: boolean; r
           )}
           {plan.boxId && (
             <Badge size="sm" color="gray" variant="outline" tt="none" leftSection={<IconBox size={11} />}>
-              {plan.boxId}
+              ID коробки: {plan.boxId}
             </Badge>
           )}
           {!plan.completed && <PriorityBadge priority={plan.priority} size="xs" />}
@@ -171,9 +171,12 @@ function TaskRow({ plan, canTake, range }: { plan: DatePlan; canTake: boolean; r
         <Text fw={600} lh={1.3} className={classes.name}>
           {plan.productName ?? 'Без продукту'}
         </Text>
-        {range && (
+        {plan.boxId != null && (
           <Text fz="sm" fw={600} lh={1.3} title="Діапазон плат у коробці">
-            Діапазон: <Text span ff="monospace" fw={700}>{range}</Text>
+            Діапазон:{' '}
+            <Text span ff={range ? 'monospace' : undefined} fw={range ? 700 : 500} c={range ? undefined : 'dimmed'}>
+              {range ?? 'ще не присвоєно'}
+            </Text>
           </Text>
         )}
         {plan.comment && (
