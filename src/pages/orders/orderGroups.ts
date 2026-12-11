@@ -4,6 +4,9 @@ import type { Order, OrderStatus } from '../../api/types';
 import { parseDate } from '../../lib/format';
 
 export const CLOSED: OrderStatus[] = ['COMPLETED', 'CANCELLED', 'DELIVERED'];
+
+/** The parcel went back to the client (or the order is closed): its deadline no longer matters. */
+export const orderDone = (o: Pick<Order, 'status'>) => CLOSED.includes(o.status) || o.status === 'SHIPPED';
 const DONE: OrderStatus[] = ['COMPLETED', 'SHIPPED', 'DELIVERED'];
 
 /** The four groups shown as tiles above the table; a click on a tile shows only that group. */

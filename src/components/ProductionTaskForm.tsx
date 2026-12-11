@@ -17,7 +17,9 @@ import { DateInput } from '@mantine/dates';
 import { IconPlayerPlay } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { adminApi, keys, operationsApi, ordersApi, productionTasksApi, productsApi } from '../api/endpoints';
-import { toIsoDate } from '../lib/format';
+import { toDateValue, toIsoDate } from '../lib/format';
+import { DeadlineFields } from './Deadline';
+import type { Priority } from '../api/types';
 import { useAction } from '../lib/mutations';
 import { ProductFirmwarePanel } from './ProductFirmwarePanel';
 import { chosenStepIds, type ChainOperation } from '../lib/operationChain';
@@ -64,6 +66,8 @@ export function ProductionTaskForm({
   const [byQuantity, setByQuantity] = useState(false);
   const [partSize, setPartSize] = useState<number | ''>('');
   const [comment, setComment] = useState('');
+  const [dueDate, setDueDate] = useState<Date | null>(null);
+  const [priority, setPriority] = useState<Priority>('NORMAL');
   const [chosen, setChosen] = useState<ChainOperation[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -107,6 +111,9 @@ export function ProductionTaskForm({
     const picked = (orders.data ?? []).find((o) => String(o.id) === value);
     setProductId(picked?.productId != null ? String(picked.productId) : null);
     setQuantity(picked?.quantity ?? '');
+    // The parcel's deadline and priority, unless the admin changes them for the task.
+    setDueDate(toDateValue(picked?.dueDate));
+    setPriority(picked?.priority ?? 'NORMAL');
     setChosen([]);
   };
 
@@ -134,6 +141,8 @@ export function ProductionTaskForm({
         operationIds: chosen.map((op) => op.id),
         stepIds: chosenStepIds(chosen, allOperations.data ?? [], skippedSteps),
         comment: comment.trim() || null,
+        dueDate: toIsoDate(dueDate),
+        priority,
       });
       onClose();
     } catch {
@@ -282,6 +291,13 @@ export function ProductionTaskForm({
                 {parts.length === 1 ? '1 частина' : `${parts.length} частин`}: {parts.join(', ')} шт
               </Text>
             )}
+            <DeadlineFields
+              dueDate={dueDate}
+              onDueDateChange={setDueDate}
+              priority={priority}
+              onPriorityChange={setPriority}
+              dueDescription={rework ? 'Береться з посилки, можна змінити' : undefined}
+            />
             <Textarea label="Коментар" autosize minRows={2} value={comment} onChange={(e) => setComment(e.currentTarget.value)} />
             <Group justify="flex-end" mt="sm">
               <Button variant="default" onClick={onClose}>
