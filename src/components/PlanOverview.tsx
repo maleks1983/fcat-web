@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Accordion, ActionIcon, Badge, Button, Group, Progress, SegmentedControl, Stack, Table, Text, Tooltip } from '@mantine/core';
@@ -95,8 +95,11 @@ export function PlanOverview({
   onEditTask,
   limit,
   moreLink,
+  focusTaskId,
 }: {
   plans: DatePlan[];
+  /** Opens this task's block and scrolls to it (a link from the search). */
+  focusTaskId?: number | null;
   /** Show only this many groups (the ones with work left first), with a link to the rest. */
   limit?: number;
   moreLink?: string;
@@ -208,6 +211,24 @@ export function PlanOverview({
   }, [plans, boxes, tasks, filter, orders.data]);
 
   const [expanded, setExpanded] = useState<string[]>([]);
+  // A link from the search names a task: open its block once it is loaded and bring it into view.
+  // The state follows the link while rendering; the effect only scrolls.
+  const [focused, setFocused] = useState<string | null>(null);
+  const focusGroup = focusTaskId
+    ? groups.find((g) => g.task?.id === focusTaskId || g.all.some((p) => p.productionTaskId === focusTaskId))
+    : undefined;
+  if (focusGroup && focused !== focusGroup.key) {
+    setFocused(focusGroup.key);
+    if (!expanded.includes(focusGroup.key)) setExpanded([...expanded, focusGroup.key]);
+  }
+  useEffect(() => {
+    if (!focused) return;
+    const timer = window.setTimeout(
+      () => document.getElementById(`plan-group-${focused}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      100,
+    );
+    return () => window.clearTimeout(timer);
+  }, [focused]);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
 
   return (
@@ -237,7 +258,7 @@ export function PlanOverview({
             );
             const boxRows = showAll[group.key] ? groupBoxIds : groupBoxIds.slice(0, ROWS_PER_GROUP);
             return (
-              <Accordion.Item key={group.key} value={group.key}>
+              <Accordion.Item key={group.key} value={group.key} id={`plan-group-${group.key}`}>
                 <Group gap={0} wrap="nowrap" align="flex-start">
                   <Accordion.Control style={{ flex: 1 }}>
                     <Stack gap={6}>

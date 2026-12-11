@@ -56,6 +56,7 @@ import type {
   DefectSave,
   QualityReplacement,
   QualitySummary,
+  SearchResult,
 } from './types';
 
 /**
@@ -383,4 +384,8 @@ export const qualityApi = {
   replacements: (from: string, to: string) => api.get<QualityReplacement[]>('/api/defects/replacements', { from, to }),
   setReplacementReason: (id: number, reasonId: number | null, note: string | null) =>
     api.put<QualityReplacement>(`/api/defects/replacements/${id}`, { reasonId, note }),
+};
+
+export const searchApi = {
+  search: (q: string) => api.get<SearchResult[]>('/api/search', { q }),
 };
