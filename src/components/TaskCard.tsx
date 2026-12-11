@@ -93,15 +93,15 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
                 коробка {plan.boxId}
               </Badge>
             )}
-            {range && (
-              <Text size="sm" ff="monospace" c="dimmed" title="Діапазон плат у коробці">
-                {range}
-              </Text>
-            )}
           </Group>
           <Text fw={700} fz="lg" lh={1.25}>
             {plan.productName ?? 'Без продукту'}
           </Text>
+          {range && (
+            <Text fz="xl" fw={700} ff="monospace" lh={1.25} title="Діапазон плат у коробці">
+              {range}
+            </Text>
+          )}
         </Stack>
         <Stack gap={0} align="flex-end" style={{ flex: 'none' }}>
           <Text fz={28} fw={800} lh={1}>

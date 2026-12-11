@@ -21,7 +21,7 @@ import { Comment } from './Comment';
 import { WORK_LABELS, workLabel } from '../lib/labels';
 import { matchesSearch } from '../lib/format';
 import { useAction } from '../lib/mutations';
-import { productionBoxIds, useBoxRanges } from '../lib/useBoxRanges';
+import { productionBoxIds, rangeMatches, useBoxRanges } from '../lib/useBoxRanges';
 import classes from './TaskList.module.css';
 
 const PAGE = 10;
@@ -44,20 +44,23 @@ export function TaskList({ plans, canTake }: { plans: DatePlan[]; canTake: boole
     );
   }, [plans]);
 
+  const ranges = useBoxRanges(useMemo(() => productionBoxIds(plans), [plans]));
+
   const filtered = useMemo(
     () =>
       plans
         .filter((plan) => work === 'all' || plan.status === work)
-        .filter((plan) =>
-          matchesSearch(search, plan.productName, plan.trackingNumberIn, plan.boxId, plan.comment, workLabel(plan.status)),
+        .filter(
+          (plan) =>
+            matchesSearch(search, plan.productName, plan.trackingNumberIn, plan.boxId, plan.comment, workLabel(plan.status)) ||
+            (plan.boxId != null && rangeMatches(ranges.get(plan.boxId), search)),
         )
         // Urgent work and the nearest deadline first; otherwise the order stays as it came.
         .sort(byUrgency),
-    [plans, work, search],
+    [plans, work, search, ranges],
   );
 
   const visible = filtered.slice(0, limit);
-  const ranges = useBoxRanges(useMemo(() => productionBoxIds(plans), [plans]));
 
   return (
     <Stack gap="sm">
@@ -89,7 +92,7 @@ export function TaskList({ plans, canTake }: { plans: DatePlan[]; canTake: boole
             <TextInput
               size="sm"
               leftSection={<IconSearch size={14} />}
-              placeholder="Продукт, коробка, ТТН"
+              placeholder="Продукт, коробка, серійний №, ТТН"
               value={search}
               onChange={(event) => {
                 setSearch(event.currentTarget.value);
@@ -152,11 +155,6 @@ function TaskRow({ plan, canTake, range }: { plan: DatePlan; canTake: boolean; r
               {plan.boxId}
             </Badge>
           )}
-          {range && (
-            <Text size="xs" ff="monospace" c="dimmed" title="Діапазон плат у коробці">
-              {range}
-            </Text>
-          )}
           {!plan.completed && <PriorityBadge priority={plan.priority} size="xs" />}
           <DueBadge dueDate={plan.dueDate} done={Boolean(plan.completed)} size="xs" />
           {plan.reservedByUserId && (
@@ -173,6 +171,11 @@ function TaskRow({ plan, canTake, range }: { plan: DatePlan; canTake: boolean; r
         <Text fw={600} lh={1.3} className={classes.name}>
           {plan.productName ?? 'Без продукту'}
         </Text>
+        {range && (
+          <Text fz="lg" fw={700} ff="monospace" lh={1.3} title="Діапазон плат у коробці">
+            {range}
+          </Text>
+        )}
         {plan.comment && (
           <Box mt={4}>
             <Comment text={plan.comment} />
