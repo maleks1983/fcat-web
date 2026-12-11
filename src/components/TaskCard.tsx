@@ -97,7 +97,7 @@ export function TaskCard({ plan, mode }: { plan: DatePlan; mode: 'available' | '
               </Badge>
             )}
             {range && (
-              <Text size="sm" ff="monospace" c="dimmed" title="Діапазон плат у коробці">
+              <Text size="sm" ff="monospace" fw={700} title="Діапазон плат у коробці">
                 {range}
               </Text>
             )}

@@ -153,7 +153,7 @@ function TaskRow({ plan, canTake, range }: { plan: DatePlan; canTake: boolean; r
             </Badge>
           )}
           {range && (
-            <Text size="xs" ff="monospace" c="dimmed" title="Діапазон плат у коробці">
+            <Text size="xs" ff="monospace" fw={700} title="Діапазон плат у коробці">
               {range}
             </Text>
           )}
