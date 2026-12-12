@@ -21,6 +21,7 @@ import {
 } from './records/FlashingSections';
 import { ADMIN_AREA, sectionsOf } from './adminNav';
 import { DefectReasonsSection } from './DefectReasonsSection';
+import { AuditSection } from './AuditSection';
 import type { SectionArea } from './adminNav';
 
 const ELEMENTS: Record<string, ReactNode> = {
@@ -40,6 +41,7 @@ const ELEMENTS: Record<string, ReactNode> = {
   'defect-reasons': <DefectReasonsSection />,
   users: <UsersSection />,
   reports: <ReportsSection />,
+  audit: <AuditSection />,
 };
 
 /** The sections of one area; the left panel of the app is their menu (on phones, a list here). */

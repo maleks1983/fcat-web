@@ -915,3 +915,20 @@ export interface SearchResult {
   subtitle: string;
   link: string;
 }
+
+/** «Журнал змін»: one change made through the app. */
+export interface AuditEntry {
+  id: number;
+  at: string;
+  username: string | null;
+  userName: string | null;
+  method: string;
+  path: string;
+  /** What was changed: "production-tasks", "warehouse/documents"… */
+  entity: string;
+  entityId: number | null;
+  /** create, update, delete or the path's verb (start, post, close…). */
+  action: string;
+  /** The data sent (JSON), passwords hidden. */
+  body: string | null;
+}

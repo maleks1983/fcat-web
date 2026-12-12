@@ -10,6 +10,7 @@ import {
   IconCpu,
   IconCircuitBattery,
   IconCpu2,
+  IconHistory,
   IconDatabase,
   IconListCheck,
   IconNotebook,
@@ -127,6 +128,12 @@ export const REFERENCE_GROUPS: { label: string; sections: AdminNavItem[] }[] = [
     label: 'Звіти',
     sections: [
       { path: 'reports', label: 'Звіти', icon: <IconChartBar size={20} />, hint: 'Підсумки за місяць і вивантаження' },
+      {
+        path: 'audit',
+        label: 'Журнал змін',
+        icon: <IconHistory size={20} />,
+        hint: 'Хто, коли й що змінив у застосунку, з даними, які було надіслано',
+      },
     ],
   },
 ];

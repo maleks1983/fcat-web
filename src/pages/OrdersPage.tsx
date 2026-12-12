@@ -30,6 +30,7 @@ import { Link, useSearchParams } from 'react-router';
 import { keys, orderUpdateFrom, ordersApi, plansApi, productsApi } from '../api/endpoints';
 import type { ClientType, DatePlan, Order, OrderStatus, OrderUpdate, Priority } from '../api/types';
 import { Comment } from '../components/Comment';
+import { ChangeHistory } from '../components/ChangeHistory';
 import { DataTable } from '../components/DataTable';
 import type { Column } from '../components/DataTable';
 import { OrderStatusBadge, PageHeader, RowActions } from '../components/common';
@@ -828,6 +829,8 @@ function OrderEditFields({
         <Textarea label="Коментар" autosize minRows={2} styles={COMMENT_STYLES} {...form.getInputProps('description')} />
 
         <ClientFields form={form as never} />
+
+        <ChangeHistory entity="order-requests" entityId={order.id} />
 
         <Group justify="space-between" mt="sm" gap="xs">
           <Group gap="xs">

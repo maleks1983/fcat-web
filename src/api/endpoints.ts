@@ -57,6 +57,7 @@ import type {
   QualityReplacement,
   QualitySummary,
   SearchResult,
+  AuditEntry,
 } from './types';
 
 /**
@@ -388,4 +389,9 @@ export const qualityApi = {
 
 export const searchApi = {
   search: (q: string) => api.get<SearchResult[]>('/api/search', { q }),
+};
+
+export const auditApi = {
+  list: (params: { from?: string; to?: string; entity?: string; entityId?: number; username?: string; limit?: number }) =>
+    api.get<AuditEntry[]>('/api/audit', params),
 };
